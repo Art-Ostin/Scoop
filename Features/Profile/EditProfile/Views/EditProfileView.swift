@@ -13,13 +13,13 @@ struct EditProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var vm: EditProfileViewModel
 
-    @Binding var isEditingImage: Bool //Written by the photo grid's editor, read by the container's dismissal
+    @Binding var photoEditor: PhotoEditorPresence //Written by the photo grid's editor, read by the container's chrome and dismissal
     @Binding var isReorderingImage: Bool //Raised while a grid photo is lifted, read by the container's dismissal
 
     var body: some View {
         //One scroll view: the photo grid is a bare row so it scrolls with the sections
         List {
-            ProfileImages(vm: vm, isEditingImage: $isEditingImage)
+            ProfileImages(vm: vm, photoEditor: $photoEditor)
             IdealMeetupView(vm: vm)
             PromptsSection(vm: vm)
             CoreInfo(vm: vm)

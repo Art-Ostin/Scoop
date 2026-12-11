@@ -138,7 +138,8 @@ Features/<Name>/
   Spring-first (`.smooth`/`.snappy`/`.bouncy`); a role is retuned once, here. A bare
   `withAnimation { }`, an inline `.easeInOut(0.2)`/`.spring(response:…)` at a call site, or
   `.spring(.snappy)`-style nesting is drift — use a role or add one. Press feedback stays in
-  `PressEffect`. Measured system replications (`CustomAlert`, the in-app banner, the
+  `PressEffect` (the one exception is the Edit Profile row press, `EditProfileShrinkPress.swift`: Core
+  Animation springs at `ZoomStyle.pressScale` with its own single 0.3s response, see the invariants below). Measured system replications (`CustomAlert`, the in-app banner, the
   Liquid-Glass menu morphs, the chat's send flight — `SendChoreography` in
   `Features/Messages/Chat`, Apple Messages measured frame by frame) and geometry-matched hero
   flights (`ProfileZoomTransition`; `LensCover`, which mirrors `EventZoomChoreo`'s lens clocks) keep their own measured curves in-file — never flatten those
@@ -158,6 +159,15 @@ Features/<Name>/
   path-based on its container.
 - Keep `ZoomPresentationLayer` mounted beside the `TabView` and inject its
   `ZoomPresentationHost`; otherwise profile presentations fall back inside their tab.
+- A card that is an Edit Profile List row and pushes an editor presses through `.editProfileShrinkPress(route)`
+  (`EditProfileShrinkPress.swift`) in place of `.editorLink(route)`: the row cell's own highlight, drawn by Core
+  Animation on the cell's content. Never a SwiftUI gesture on the row (it stops pushing), a Button that writes the
+  path (the List drops 52pt), or `PressAnimation` fed from a flag (it lands in one frame); any SwiftUI-driven
+  release also jumps after the push's main-thread stall. Each spring keeps its own key. `wholeBox: true` shrinks a
+  one-row section's white box itself (Interests, the empty Meetup Preferences row): its rounded corners are the cell
+  layer's clip, so the scale rides the cell's own `transform` as animations only — a model write there is reset by
+  the List's next layout pass. The press follows the row, so boxes that shrink one at a time are one row each (the
+  three Meetup Preferences boxes), their insets sharing out the gap between them.
 - `CustomMenu` content/footer renders in a separate UIWindow: it must be its own `View` struct,
   or `@Environment(\.customMenuDismiss)` silently no-ops.
 - Photo grids reorder through `Shared/Modifiers/ReorderableGrid.swift`: `.reorderableGrid` on the grid and

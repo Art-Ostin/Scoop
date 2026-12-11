@@ -7,11 +7,19 @@
 
 import SwiftUI
 
+///Where a cell's photo editor is, for the chrome and the drag rules around it. `.open` hides the
+///container's buttons and disowns its drag; `.closing` (Save or Cancel taken up, the collapse in
+///flight) brings the buttons back under the landing photo while the drag stays disowned until the
+///flight lands; `.closed` once the editor is gone.
+enum PhotoEditorPresence {
+    case closed, open, closing
+}
+
 struct ProfileImages: View {
 
     //Injected
     @Bindable var vm: EditProfileViewModel
-    @Binding var isEditingImage: Bool //Raised while a cell's editor owns the screen
+    @Binding var photoEditor: PhotoEditorPresence //Where a cell's editor is, for the container's chrome and dismissal
 
     //Local view state
     private let columnCount = 3
@@ -85,7 +93,7 @@ extension ProfileImages {
         .zoomTransition(
             images: [image],
             showsCardShadow: false, //The grid's cells rest flat on the section surface
-            cornerRadius: CornerRadius.smallImage,
+            cornerRadii: corners(for: slot), //The cell's own four corners: the photo leaves from them and lands on them
             pressScale: pressScale,
             windDismiss: true, //The Declined Profiles' close: a flick rides past the cell and lands with a bounce
             squeezeLanding: true //Save and Cancel drop the photo into its cell: a squeeze below its size, then a spring back out
@@ -111,12 +119,14 @@ extension ProfileImages {
     }
 
     private func editor(index: Int, image: UIImage) -> some View {
-        ProfileImageEditor(importedImage: ImageSlot(index: index, image: image)) { updatedImage in
+        ProfileImageEditor(importedImage: ImageSlot(index: index, image: image), onSave: { updatedImage in
             Task { vm.changeImage(image: updatedImage) } //Next turn: the cell swap and the upload kick-off never hold the collapse's first frame
-        }
+        }, onClose: {
+            photoEditor = .closing //The buttons come back as the collapse starts, so the photo lands among them
+        })
         //The screen's own presence IS the flag — nothing else here knows the zoom is up. It drops
         //on teardown, i.e. AFTER the collapse lands, so the drag stays disowned for the whole flight.
-        .onAppear { isEditingImage = true }
-        .onDisappear { isEditingImage = false }
+        .onAppear { photoEditor = .open }
+        .onDisappear { photoEditor = .closed }
     }
 }

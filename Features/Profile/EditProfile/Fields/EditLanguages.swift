@@ -84,6 +84,7 @@ extension EditLanguages {
                     OptionCell(
                         text: country,
                         maxCount: maxCount,
+                        isCapsule: true,
                         selection: $selected,
                         style: .outlined,
                         isLanguages: true
@@ -93,6 +94,7 @@ extension EditLanguages {
             .padding(.horizontal, -16) //Offsets default Flowlayout padding
             .padding(.top, Spacing.xs)
             .offset(y: 24) //Acts as Padding with the fade at start
+            .instantPressDelivery()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.appCanvas)
@@ -109,7 +111,8 @@ extension EditLanguages {
             ScrollView(.horizontal) {
                 HStack(alignment: .bottom, spacing: Spacing.lg) {
                     ForEach(selected, id: \.self) { selection in
-                        OptionCell(text: selection, selection: $selected, style: .outlined)
+                        OptionCell(text: selection, isCapsule: true, selection: $selected, style: .outlined)
+                            .instantPressDelivery()
                     }
                 }
                 .padding(.top, Spacing.xs) //Geometry: headroom for the xmark badge, which overhangs its chip by 6

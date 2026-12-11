@@ -46,6 +46,10 @@ public enum ZoomStyle {
     public static let flightShadowRadius: CGFloat = 36
     public static let flightShadowOffset = CGSize(width: 0, height: 12)
 
+    /// The dissolve between the hero's pixels and the ones a destination
+    /// swaps in over them (`ImageCarousel(displaying:)`).
+    public static let imageSwapDuration: TimeInterval = 0.12
+
     /// The card's resting shadow, drawn by the library beneath every
     /// `.zoomTransition` card — UIKit-owned so the flights can drive it on
     /// their clocks. The repeated pairs are DELIBERATE: the density is
@@ -588,6 +592,13 @@ public extension View {
     /// card radius — a small cell in a grid rounds tighter than a full-width
     /// card. The flight starts and lands on it, so the first frame matches the
     /// card that was tapped instead of popping to the hero's radius.
+    /// `cornerRadii` is the card's shape when its corners differ from one
+    /// another — a cell on a grid's edge that rounds the one corner it
+    /// presents to the surface around it harder than its inward ones. Given,
+    /// it wins over `cornerRadius` and `bottomCornerRadius`: the open leaves
+    /// from these four corners and every close lands on them, each corner on
+    /// its own radius, so no corner is left to snap once the card takes over.
+    /// Leading and trailing resolve through the card's layout direction.
     /// `pressScale` is that card's press depth: press travel reads by absolute
     /// distance, so a small source needs a deeper factor than a big one.
     /// `continuousCollapse` opts a source out of the TWO-BEAT ARC its slot
@@ -625,6 +636,7 @@ public extension View {
         showsCardShadow: Bool = true,
         cornerRadius: CGFloat = ZoomStyle.cornerRadius,
         bottomCornerRadius: CGFloat? = nil,
+        cornerRadii: RectangleCornerRadii? = nil,
         pressScale: CGFloat = ZoomStyle.pressScale,
         continuousCollapse: Bool = false,
         windDismiss: Bool = false,
@@ -639,6 +651,7 @@ public extension View {
             showsCardShadow: showsCardShadow,
             cornerRadius: cornerRadius,
             bottomCornerRadius: bottomCornerRadius ?? cornerRadius,
+            cornerRadii: cornerRadii,
             pressScale: pressScale,
             continuousCollapse: continuousCollapse,
             windDismiss: windDismiss,
@@ -655,6 +668,7 @@ public extension View {
         showsCardShadow: Bool = true,
         cornerRadius: CGFloat = ZoomStyle.cornerRadius,
         bottomCornerRadius: CGFloat? = nil,
+        cornerRadii: RectangleCornerRadii? = nil,
         pressScale: CGFloat = ZoomStyle.pressScale,
         continuousCollapse: Bool = false,
         windDismiss: Bool = false,
@@ -663,6 +677,7 @@ public extension View {
     ) -> some View {
         zoomTransition(images: images, page: page, showsCardShadow: showsCardShadow,
                        cornerRadius: cornerRadius, bottomCornerRadius: bottomCornerRadius,
+                       cornerRadii: cornerRadii,
                        pressScale: pressScale, continuousCollapse: continuousCollapse,
                        windDismiss: windDismiss,
                        dismissDurationScale: dismissDurationScale,
@@ -679,6 +694,7 @@ public extension View {
         showsCardShadow: Bool = true,
         cornerRadius: CGFloat = ZoomStyle.cornerRadius,
         bottomCornerRadius: CGFloat? = nil,
+        cornerRadii: RectangleCornerRadii? = nil,
         continuousCollapse: Bool = false,
         windDismiss: Bool = false,
         dismissDurationScale: Double = 1,
@@ -691,6 +707,7 @@ public extension View {
             showsCardShadow: showsCardShadow,
             cornerRadius: cornerRadius,
             bottomCornerRadius: bottomCornerRadius ?? cornerRadius,
+            cornerRadii: cornerRadii,
             continuousCollapse: continuousCollapse,
             windDismiss: windDismiss,
             dismissDurationScale: dismissDurationScale,
@@ -711,9 +728,10 @@ public extension View {
 /// `@Environment(\.zoomDismiss)` and call it — the screen collapses into its
 /// card with the same morph the Back button drives (a `squeezeLanding`
 /// source lands with a squeeze instead). Outside a zoom destination it is a
-/// no-op. `isReady` tells a control that leaves chrome behind with the tap
-/// whether the call would be taken up: a zoom destination refuses it while
-/// a flight or a drag owns the screen.
+/// no-op, unless whoever presents the screen supplies its own (a lens cover,
+/// onboarding's photo cover). `isReady` tells a control that leaves chrome
+/// behind with the tap whether the call would be taken up: a zoom
+/// destination refuses it while a flight or a drag owns the screen.
 public struct ZoomDismissAction {
     let run: () -> Void
     var isReady: () -> Bool = { true }
@@ -731,6 +749,30 @@ public extension EnvironmentValues {
     }
 }
 
+/// What the zoom is doing with a destination screen, for the screen's own
+/// chrome: read it in the content via `@Environment(\.zoomFlight)`.
+/// `isClosing` turns true the moment a dismissal is COMMITTED — a
+/// `zoomDismiss` call the destination took up, or a drag released past its
+/// threshold — and stays true to the landing: a committed flight refuses
+/// the catch, so nothing un-closes. A screen that hangs controls off its
+/// hero, or edits what it flew in, retires them on it, whichever way it
+/// leaves. Outside a zoom destination it never changes.
+@Observable
+public final class ZoomFlightState {
+    public internal(set) var isClosing = false
+}
+
+private struct ZoomFlightKey: EnvironmentKey {
+    static let defaultValue = ZoomFlightState()
+}
+
+public extension EnvironmentValues {
+    var zoomFlight: ZoomFlightState {
+        get { self[ZoomFlightKey.self] }
+        set { self[ZoomFlightKey.self] = newValue }
+    }
+}
+
 /// The hero slot: renders the transition's image carousel (the morph-around
 /// object — its first image is always the one that flies) inline in the
 /// destination screen's SwiftUI layout. Place exactly one inside a
@@ -742,8 +784,16 @@ public extension EnvironmentValues {
 /// - `displaying`: the image the destination itself owns, when the screen EDITS
 ///   what it flew in (crop, replace). The hero is UIKit's — a SwiftUI copy drawn
 ///   over it would be a second image — so the editor hands its working value
-///   down here and the flown-in pixels are swapped in place. Leave it nil and
-///   the hero keeps showing what the source handed over.
+///   down here and the flown-in pixels are swapped in place, on a short
+///   dissolve. Leave it nil and the hero keeps showing what the source handed
+///   over.
+///
+/// Outside a zoom destination there is no hero to render. A screen that is
+/// also presented plainly (the photo editor, in onboarding's cover) still
+/// needs its photo, so given `displaying` the slot draws that image itself,
+/// in the hero's resting crop: whatever the screen hangs on the slot then
+/// sits where it does after a flight. Without `displaying` there is nothing
+/// to draw, and the slot stays empty.
 public struct ImageCarousel: View {
     @Environment(\.zoomHeroContainer) private var container
     private let horizontalPadding: CGFloat
@@ -759,10 +809,27 @@ public struct ImageCarousel: View {
     }
 
     public var body: some View {
-        ZoomHeroRepresentable(container: container,
-                              horizontalPadding: horizontalPadding,
-                              aspectRatio: aspectRatio,
-                              displaying: displaying)
+        if container == nil, let displaying {
+            restingCrop(of: displaying)
+        } else {
+            ZoomHeroRepresentable(container: container,
+                                  horizontalPadding: horizontalPadding,
+                                  aspectRatio: aspectRatio,
+                                  displaying: displaying)
+        }
+    }
+
+    /// The hero's resting crop, redrawn in SwiftUI: a page image's padding,
+    /// fill and corners, sized as `sizeThatFits` sizes the slot — by the
+    /// proposed width alone, which is what the vertical `fixedSize` is for
+    /// (a plain `.fit` would shrink the photo to a short proposed height).
+    private func restingCrop(of image: UIImage) -> some View {
+        Color.clear
+            .aspectRatio(1 / aspectRatio, contentMode: .fit)
+            .overlay { Image(uiImage: image).resizable().scaledToFill() }
+            .clipShape(.rect(cornerRadius: ZoomStyle.cornerRadius))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, horizontalPadding)
     }
 }
 
@@ -819,6 +886,7 @@ private struct ZoomTransitionModifier: ViewModifier {
     let showsCardShadow: Bool
     let cornerRadius: CGFloat
     let bottomCornerRadius: CGFloat
+    let cornerRadii: RectangleCornerRadii?
     let pressScale: CGFloat
     let continuousCollapse: Bool
     let windDismiss: Bool
@@ -844,6 +912,7 @@ private struct ZoomTransitionModifier: ViewModifier {
                     showsCardShadow: showsCardShadow,
                     cornerRadius: cornerRadius,
                     bottomCornerRadius: bottomCornerRadius,
+                    cornerRadii: cornerRadii,
                     continuousCollapse: continuousCollapse,
                     windDismiss: windDismiss,
                     squeezeLanding: squeezeLanding,
@@ -866,6 +935,7 @@ private struct TriggeredZoomTransitionModifier: ViewModifier {
     let showsCardShadow: Bool
     let cornerRadius: CGFloat
     let bottomCornerRadius: CGFloat
+    let cornerRadii: RectangleCornerRadii?
     let continuousCollapse: Bool
     let windDismiss: Bool
     let dismissDurationScale: Double
@@ -881,6 +951,7 @@ private struct TriggeredZoomTransitionModifier: ViewModifier {
                 showsCardShadow: showsCardShadow,
                 cornerRadius: cornerRadius,
                 bottomCornerRadius: bottomCornerRadius,
+                cornerRadii: cornerRadii,
                 continuousCollapse: continuousCollapse,
                 windDismiss: windDismiss,
                 dismissDurationScale: dismissDurationScale,
@@ -925,6 +996,7 @@ private struct ZoomSourceRepresentable: UIViewRepresentable {
     let showsCardShadow: Bool
     let cornerRadius: CGFloat
     let bottomCornerRadius: CGFloat
+    let cornerRadii: RectangleCornerRadii?
     let continuousCollapse: Bool
     let windDismiss: Bool
     var squeezeLanding = false //Only the Button-wrapped modifier offers it
@@ -936,7 +1008,7 @@ private struct ZoomSourceRepresentable: UIViewRepresentable {
         let v = ZoomSourceMarkerView()
         v.backgroundColor = .clear
         v.isUserInteractionEnabled = false
-        configure(v)
+        configure(v, context: context)
         // A covered home can re-render and REMOUNT the marker
         // mid-presentation: a fresh view must re-derive the shadow's alpha
         // from the card's hidden state. Once, here — updateUIView would
@@ -945,16 +1017,21 @@ private struct ZoomSourceRepresentable: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ v: ZoomSourceMarkerView, context: Context) { configure(v) }
+    func updateUIView(_ v: ZoomSourceMarkerView, context: Context) { configure(v, context: context) }
 
-    private func configure(_ v: ZoomSourceMarkerView) {
+    private func configure(_ v: ZoomSourceMarkerView, context: Context) {
         v.state = state
         state.marker = v
         v.images = images
         v.page = page
         v.showsCardShadow = showsCardShadow
-        v.topCornerRadius = cornerRadius
-        v.bottomCornerRadius = bottomCornerRadius
+        // Four corners win over the pair. They arrive in the card's own
+        // leading and trailing, and the flight's layers only know left from
+        // right, so the card's layout direction settles them here, once.
+        v.cardRadii = cornerRadii.map {
+            CardRadii($0, layoutDirection: context.environment.layoutDirection)
+        } ?? CardRadii(top: cornerRadius, bottom: bottomCornerRadius)
+        v.opensOnCardRadii = cornerRadii != nil
         v.continuousCollapse = continuousCollapse
         v.windDismiss = windDismiss
         v.squeezeLanding = squeezeLanding
@@ -966,77 +1043,259 @@ private struct ZoomSourceRepresentable: UIViewRepresentable {
 
 // MARK: - Split-corner geometry
 
-/// A card's corner radii: the top pair, and the bottom pair a card may square
-/// off (`zoomTransition(bottomCornerRadius:)`) when its image is the TOP of a
-/// taller surface rather than a free-floating card. Carried as a pair so no
-/// seam can move one radius without the other.
-struct CardRadii {
-    var top: CGFloat
-    var bottom: CGFloat
+/// A card's corner radii, one per corner. Most cards are a top pair and a
+/// bottom pair — the bottom squared off (`zoomTransition(bottomCornerRadius:)`)
+/// when the image is the TOP of a taller surface rather than a free-floating
+/// card; a card whose corners differ side to side hands over all four
+/// (`zoomTransition(cornerRadii:)`). Carried as one value so no seam can move
+/// one radius without the others. Left and right are the SCREEN's, as a
+/// layer's corners are: a source's leading and trailing are resolved once,
+/// where the marker takes them.
+struct CardRadii: Equatable {
+    var topLeft: CGFloat
+    var topRight: CGFloat
+    var bottomLeft: CGFloat
+    var bottomRight: CGFloat
+
+    /// Each corner beside the layer corner that draws it.
+    static let corners: [(radius: WritableKeyPath<CardRadii, CGFloat>, layer: CACornerMask)] = [
+        (\.topLeft, .layerMinXMinYCorner), (\.topRight, .layerMaxXMinYCorner),
+        (\.bottomLeft, .layerMinXMaxYCorner), (\.bottomRight, .layerMaxXMaxYCorner),
+    ]
+
+    init(topLeft: CGFloat, topRight: CGFloat, bottomLeft: CGFloat, bottomRight: CGFloat) {
+        self.topLeft = topLeft
+        self.topRight = topRight
+        self.bottomLeft = bottomLeft
+        self.bottomRight = bottomRight
+    }
+
+    init(top: CGFloat, bottom: CGFloat) {
+        self.init(topLeft: top, topRight: top, bottomLeft: bottom, bottomRight: bottom)
+    }
+
+    init(_ radii: RectangleCornerRadii, layoutDirection: LayoutDirection) {
+        let leadingIsLeft = layoutDirection == .leftToRight
+        self.init(topLeft: leadingIsLeft ? radii.topLeading : radii.topTrailing,
+                  topRight: leadingIsLeft ? radii.topTrailing : radii.topLeading,
+                  bottomLeft: leadingIsLeft ? radii.bottomLeading : radii.bottomTrailing,
+                  bottomRight: leadingIsLeft ? radii.bottomTrailing : radii.bottomLeading)
+    }
 
     static func uniform(_ r: CGFloat) -> CardRadii { CardRadii(top: r, bottom: r) }
+
+    private static func each(_ radius: (KeyPath<CardRadii, CGFloat>) -> CGFloat) -> CardRadii {
+        CardRadii(topLeft: radius(\.topLeft), topRight: radius(\.topRight),
+                  bottomLeft: radius(\.bottomLeft), bottomRight: radius(\.bottomRight))
+    }
+
+    var isUniform: Bool { self == .uniform(topLeft) }
+
+    /// Whether the shape is a top pair over a bottom pair no rounder than it
+    /// — the one family SplitCornerView's two-rect union can draw.
+    var isTopOverBottom: Bool {
+        topLeft == topRight && bottomLeft == bottomRight && bottomLeft <= topLeft
+    }
+
+    /// What the hero image's own bottom corners morph to (setHeroBottomRadius).
+    /// The image carries ONE bottom radius and sits UNDER the reveal, so it
+    /// takes the squarer of the two: the image then reaches into both of the
+    /// reveal's bottom corners and the reveal cuts each to its own radius,
+    /// where the rounder one would leave the squarer corner short of image.
+    /// A pair that agrees — every card before four corners existed — reads
+    /// back as that pair's radius.
+    var heroBottom: CGFloat { min(bottomLeft, bottomRight) }
 
     /// Mask geometry is PRE-transform: a radius must be divided by the
     /// flight's scale to render at its intended on-screen size.
     func scaled(by s: CGFloat) -> CardRadii {
-        CardRadii(top: top / s, bottom: bottom / s)
+        .each { self[keyPath: $0] / s }
     }
 
     static func lerp(_ a: CardRadii, _ b: CardRadii, _ t: CGFloat) -> CardRadii {
-        CardRadii(top: DragTuning.lerp(a.top, b.top, t),
-                  bottom: DragTuning.lerp(a.bottom, b.bottom, t))
+        .each { DragTuning.lerp(a[keyPath: $0], b[keyPath: $0], t) }
     }
 }
 
-/// A rounded rect whose bottom corners carry their own radius. A layer's
-/// `cornerRadius` is uniform, so the shape is the UNION of two ordinary
-/// rounded rects: one over the full bounds at the top radius, and a
-/// bottom-anchored band at the bottom radius whose own rounded top corners
-/// always sit under full-width pixels of the first.
+/// A rounded rect whose corners carry their own radii. A layer's
+/// `cornerRadius` is uniform, so the shape is a UNION of ordinary rounded
+/// rects, in one of two constructions picked once from the card the flight
+/// lands on (`init(card:)`) — every shape a flight passes through is a blend
+/// of that card and a uniform screen, so it stays in the family it began in.
 ///
-/// Both are plain views, so endpoints set inside an animator block interpolate
+/// TOP OVER BOTTOM (a uniform card, or one whose bottom pair is squarer): one
+/// rect over the full bounds at the top radius, and a bottom-anchored band at
+/// the bottom radius whose own rounded top corners always sit under
+/// full-width pixels of the first.
+///
+/// QUARTERED (corners that differ side to side): four rects, each anchored in
+/// its own corner and rounding only that corner (`maskedCorners`), each
+/// reaching across the middle to stop just short of where its neighbours'
+/// corners begin — they overlap through the whole interior, so no seam can
+/// open between them. A rect cuts its corner true only while it is at least
+/// two corner runs (2 × ~1.53·r) on a side, which holds for a corner up to
+/// about a fifth of the card's shorter side; the first construction has no
+/// such limit, which is why every card it can draw keeps it.
+///
+/// All are plain views, so endpoints set inside an animator block interpolate
 /// on that block's own spring and the union tracks the flight exactly — no
 /// per-frame work, and no custom animatable layer property. (The obvious
 /// alternative, a `CAShapeLayer` path, cannot ride a UIViewPropertyAnimator
 /// spring at all: `path` takes no implicit action from a UIView animation.)
 final class SplitCornerView: UIView {
-    private let topShape = UIView()
-    private let bottomShape = UIView()
+    /// Top then bottom, or the four corners in `CardRadii.corners` order.
+    private let shapes: [UIView]
+    private let isQuartered: Bool
 
     /// Read back from the layers rather than a stored copy: a caught flight
     /// folds its presentation values into them (finishAnimation(at: .current))
     /// and the regrab baseline has to see that truth.
     var radii: CardRadii {
-        CardRadii(top: topShape.layer.cornerRadius,
-                  bottom: bottomShape.layer.cornerRadius)
+        guard isQuartered else {
+            return CardRadii(top: shapes[0].layer.cornerRadius,
+                             bottom: shapes[1].layer.cornerRadius)
+        }
+        var radii = CardRadii.uniform(0)
+        for (shape, corner) in zip(shapes, CardRadii.corners) {
+            radii[keyPath: corner.radius] = shape.layer.cornerRadius
+        }
+        return radii
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        isUserInteractionEnabled = false
-        for shape in [topShape, bottomShape] {
+    init(card: CardRadii) {
+        isQuartered = !card.isTopOverBottom
+        let rounded: [CACornerMask?] = isQuartered ? CardRadii.corners.map { $0.layer } : [nil, nil]
+        shapes = rounded.map { corner in
+            let shape = UIView()
             shape.backgroundColor = .black // opaque: this view is only ever a mask
             shape.layer.cornerCurve = .continuous
-            addSubview(shape)
+            if let corner { shape.layer.maskedCorners = corner }
+            return shape
+        }
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        shapes.forEach { addSubview($0) }
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// Frame and radii together — every rect's reach is derived from the
+    /// radii, so a seam that moved one without the other would unfit it.
+    func apply(frame: CGRect, radii: CardRadii) {
+        self.frame = frame
+        let full = CGRect(origin: .zero, size: frame.size)
+        guard isQuartered else {
+            shapes[0].frame = full
+            shapes[0].layer.cornerRadius = radii.topLeft
+            // A continuous corner runs ~1.53·r along each edge; starting the band
+            // past that keeps its own top corners covered at every radius pair.
+            let inset = min(radii.topLeft * 1.6, max(full.height - radii.bottomLeft * 2, 0))
+            shapes[1].frame = CGRect(x: 0, y: inset, width: full.width,
+                                     height: max(full.height - inset, 0))
+            shapes[1].layer.cornerRadius = radii.bottomLeft
+            return
+        }
+        // What the corners at each end of a side claim of it (the same 1.6·r
+        // that clears a corner's run): a rect stops where the far end's
+        // claim begins.
+        let (left, right) = Self.claims(max(radii.topLeft, radii.bottomLeft),
+                                        max(radii.topRight, radii.bottomRight),
+                                        of: full.width)
+        let (top, bottom) = Self.claims(max(radii.topLeft, radii.topRight),
+                                        max(radii.bottomLeft, radii.bottomRight),
+                                        of: full.height)
+        let leftCorners: CACornerMask = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
+        let topCorners: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        for (shape, corner) in zip(shapes, CardRadii.corners) {
+            let atLeft = leftCorners.contains(corner.layer)
+            let atTop = topCorners.contains(corner.layer)
+            shape.frame = CGRect(x: atLeft ? 0 : left,
+                                 y: atTop ? 0 : top,
+                                 width: full.width - (atLeft ? right : left),
+                                 height: full.height - (atTop ? bottom : top))
+            shape.layer.cornerRadius = radii[keyPath: corner.radius]
+        }
+    }
+
+    /// The claims of a side's two ends. On a side too short for both they
+    /// shrink in proportion and leave the rects a point of overlap: corners
+    /// that crowded cannot be drawn true, but the shape never opens.
+    private static func claims(_ near: CGFloat, _ far: CGFloat,
+                               of side: CGFloat) -> (CGFloat, CGFloat) {
+        let wanted = (near + far) * 1.6
+        let room = max(side - 1, 0)
+        let fit = wanted > room ? room / wanted : 1
+        return (near * 1.6 * fit, far * 1.6 * fit)
+    }
+}
+
+/// The OPEN's reveal: a clip whose corners carry their own radii, around the
+/// layered sheet the open flies (`content`). A layer clips to one radius, so
+/// corners that differ are the INTERSECTION of nested clips — one per
+/// distinct radius, each rounding only the corners that share it and each
+/// spanning the whole reveal, so every corner is cut exactly as a uniform
+/// clip of its radius would cut it. A card with one radius nests nothing:
+/// the view itself is the clip, the single rounded view the open has always
+/// flown.
+///
+/// Plain views again, for the reason SplitCornerView gives: the frame and
+/// each clip's radius are animator endpoints. The inner clips follow the
+/// frame by autoresizing, inside the same block.
+final class CornerClipView: UIView {
+    /// Outermost first (the view itself), each beside the corners it rounds.
+    private var clips: [(view: UIView, corners: [WritableKeyPath<CardRadii, CGFloat>])] = []
+
+    /// The innermost clip: what the reveal shows goes in here.
+    var content: UIView { clips.last?.view ?? self }
+
+    /// Read back from the layers, as SplitCornerView's are: a caught open
+    /// folds its presentation values into them.
+    var radii: CardRadii {
+        var radii = CardRadii.uniform(0)
+        for clip in clips {
+            clip.corners.forEach { radii[keyPath: $0] = clip.view.layer.cornerRadius }
+        }
+        return radii
+    }
+
+    /// `radii` are the launch's: corners that launch alike share a clip, and
+    /// go on sharing it — they all end on the display's radius.
+    init(frame: CGRect, radii: CardRadii) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        var groups: [(radius: CGFloat, corners: [WritableKeyPath<CardRadii, CGFloat>], layer: CACornerMask)] = []
+        for corner in CardRadii.corners {
+            let radius = radii[keyPath: corner.radius]
+            if let shared = groups.firstIndex(where: { $0.radius == radius }) {
+                groups[shared].corners.append(corner.radius)
+                groups[shared].layer.insert(corner.layer)
+            } else {
+                groups.append((radius, [corner.radius], corner.layer))
+            }
+        }
+        for group in groups {
+            let clip = clips.isEmpty ? self : UIView(frame: content.bounds)
+            clip.backgroundColor = .clear
+            clip.clipsToBounds = true
+            clip.layer.cornerCurve = .continuous
+            clip.layer.maskedCorners = group.layer
+            clip.layer.cornerRadius = group.radius
+            if clip !== self {
+                clip.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                content.addSubview(clip)
+            }
+            clips.append((clip, group.corners))
         }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    /// Frame and radii together — the band's inset is derived from the top
-    /// radius, so a seam that moved one without the other would unfit it.
-    func apply(frame: CGRect, radii: CardRadii) {
-        self.frame = frame
-        let full = CGRect(origin: .zero, size: frame.size)
-        topShape.frame = full
-        topShape.layer.cornerRadius = radii.top
-        // A continuous corner runs ~1.53·r along each edge; starting the band
-        // past that keeps its own top corners covered at every radius pair.
-        let inset = min(radii.top * 1.6, max(full.height - radii.bottom * 2, 0))
-        bottomShape.frame = CGRect(x: 0, y: inset, width: full.width,
-                                   height: max(full.height - inset, 0))
-        bottomShape.layer.cornerRadius = radii.bottom
+    /// Animatable. Each clip takes the radius its corners share.
+    func setRadii(_ radii: CardRadii) {
+        for clip in clips {
+            clip.view.layer.cornerRadius = radii[keyPath: clip.corners[0]]
+        }
     }
 }
 
@@ -1121,12 +1380,16 @@ final class ZoomSourceMarkerView: UIView {
         didSet { restingShadow.isHidden = !showsCardShadow }
     }
 
-    /// The card's own radii (`zoomTransition(cornerRadius:bottomCornerRadius:)`);
-    /// both `ZoomStyle.cornerRadius` for an ordinary card cut to the library's
-    /// radius. The top differs for a source that rounds tighter than a card
-    /// (a photo-grid cell); the bottom for one squared off inside a surface.
-    var topCornerRadius = ZoomStyle.cornerRadius
-    var bottomCornerRadius = ZoomStyle.cornerRadius
+    /// The card's own radii (`zoomTransition(cornerRadius:bottomCornerRadius:)`,
+    /// or all four through `cornerRadii:`); uniformly `ZoomStyle.cornerRadius`
+    /// for an ordinary card cut to the library's radius. The top differs for
+    /// a source that rounds tighter than a card; the bottom for one squared
+    /// off inside a surface; side from side for a cell on a grid's edge.
+    var cardRadii = CardRadii.uniform(ZoomStyle.cornerRadius)
+    /// Whether the OPEN leaves from `cardRadii`: a source that handed over
+    /// its four corners. One that handed over the pair opens from the
+    /// library's radius whatever its own, as it always has.
+    var opensOnCardRadii = false
     /// `zoomTransition(continuousCollapse:)` — handed to the dismiss
     /// controller at push, read only when a release picks its flight.
     var continuousCollapse = false
@@ -1136,9 +1399,6 @@ final class ZoomSourceMarkerView: UIView {
     var squeezeLanding = false
     /// `zoomTransition(dismissDurationScale:)` — likewise handed over at push.
     var dismissDurationScale: Double = 1
-    var cardRadii: CardRadii {
-        CardRadii(top: topCornerRadius, bottom: bottomCornerRadius)
-    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -1183,16 +1443,16 @@ final class ZoomSourceMarkerView: UIView {
         let iv = UIImageView(image: image)
         iv.contentMode = .scaleAspectFill
         iv.clipsToBounds = true
-        iv.layer.cornerRadius = topCornerRadius
+        iv.layer.cornerRadius = cardRadii.topLeft
         iv.layer.cornerCurve = .continuous
         iv.frame = bounds
         iv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        // A square-bottomed card needs the same silhouette here, or the
-        // bridge re-rounds what the flight just finished squaring off. The
-        // shape is static for its 100ms, so a plain mask carries it.
-        if bottomCornerRadius != topCornerRadius {
+        // A card whose corners differ needs the same silhouette here, or the
+        // bridge re-rounds what the flight just finished shaping. The shape
+        // is static for its 100ms, so a plain mask carries it.
+        if !cardRadii.isUniform {
             iv.layer.cornerRadius = 0
-            let shape = SplitCornerView()
+            let shape = SplitCornerView(card: cardRadii)
             shape.apply(frame: bounds, radii: cardRadii)
             iv.mask = shape
         }
@@ -2703,10 +2963,34 @@ final class ZoomHeroContainer: UIView {
     /// and are left untouched.
     func setImage(_ image: UIImage, at index: Int) {
         guard pageImages.indices.contains(index), pageImages[index].image !== image else { return }
+        dissolve(out: pageImages[index])
         pageImages[index].image = image
         // The square-off band republishes the same strip, so it has to agree.
-        if bottomPatches.indices.contains(index) {
-            (bottomPatches[index].subviews.first as? UIImageView)?.image = image
+        if bottomPatches.indices.contains(index),
+           let strip = bottomPatches[index].subviews.first as? UIImageView {
+            dissolve(out: strip)
+            strip.image = image
+        }
+    }
+
+    /// Lays a view's outgoing pixels over it and fades them out, so the swap
+    /// that follows is a dissolve and never a cut: it can land on the first
+    /// frame of a collapse (an editor's Cancel hands its card's photo back),
+    /// where a cut would read as a glitch in the flight. The cover is the
+    /// view's own subview, so it rides the crop and the flight with it.
+    private func dissolve(out view: UIImageView) {
+        guard window != nil, let outgoing = view.image else { return }
+        let cover = UIImageView(image: outgoing)
+        cover.contentMode = view.contentMode
+        cover.clipsToBounds = true
+        cover.frame = view.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(cover)
+        UIView.animate(withDuration: ZoomStyle.imageSwapDuration, delay: 0,
+                       options: [.curveEaseOut, .allowUserInteraction]) {
+            cover.alpha = 0
+        } completion: { _ in
+            cover.removeFromSuperview()
         }
     }
 
@@ -2880,6 +3164,9 @@ final class ZoomDetailController: UIViewController {
     private var dragAxis: Axis?
     private var dragging = false
     private var landed = false // Only a landed screen is grabbable
+    /// The screen's own view of its flight (`zoomFlight`): the dismiss
+    /// controller marks it closing at every commit.
+    let flight = ZoomFlightState()
 
     init(images: [UIImage], sourceAspect: CGFloat, cardRadii: CardRadii,
          detailContent: AnyView) {
@@ -2887,7 +3174,7 @@ final class ZoomDetailController: UIViewController {
         self.sourceAspect = sourceAspect
         self.cardRadii = cardRadii
         let hero = ZoomHeroContainer(images: images, sourceAspect: sourceAspect,
-                                     cardBottomRadius: cardRadii.bottom)
+                                     cardBottomRadius: cardRadii.heroBottom)
         heroContainer = hero
         detailHost = UIHostingController(rootView: AnyView(EmptyView()))
         super.init(nibName: nil, bundle: nil)
@@ -2899,7 +3186,8 @@ final class ZoomDetailController: UIViewController {
                 .environment(\.zoomHeroContainer, hero)
                 .environment(\.zoomDismiss, ZoomDismissAction(
                     run: { [weak self] in self?.programmaticDismiss() },
-                    isReady: { [weak self] in self?.takesDismiss ?? false })))
+                    isReady: { [weak self] in self?.takesDismiss ?? false }))
+                .environment(\.zoomFlight, flight))
     }
 
     /// Whether a programmatic dismissal would be taken up right now.
@@ -3638,19 +3926,23 @@ final class MorphDismissController: NSObject {
         // expanding sheet, and `heroPatch` rides exactly over the hero
         // image at full alpha. Both patch endpoints animate in the same
         // spring block as the root, so it tracks the hero exactly.
-        let mask = UIView(frame: heroRect)
-        mask.backgroundColor = .clear
-        mask.clipsToBounds = true
-        mask.layer.cornerRadius = ZoomStyle.cornerRadius / s
-        mask.layer.cornerCurve = .continuous
-        let surround = UIView(frame: mask.bounds)
+        // A source that handed over four corners leaves from them, as the
+        // card wears them at this instant: a pressed card's corners are
+        // pressed with it, so they scale by the card's RESTING width, not
+        // the measured one. Every other source leaves from the library's
+        // radius.
+        let launchRadii = home.activeSource?.opensOnCardRadii == true
+            ? detail.cardRadii.scaled(by: restingSize.width / heroRect.width)
+            : CardRadii.uniform(ZoomStyle.cornerRadius / s)
+        let mask = CornerClipView(frame: heroRect, radii: launchRadii)
+        let surround = UIView(frame: mask.content.bounds)
         surround.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         surround.backgroundColor = .black
         surround.alpha = 0.55
-        mask.addSubview(surround)
+        mask.content.addSubview(surround)
         let heroPatch = UIView(frame: CGRect(origin: .zero, size: heroRect.size))
         heroPatch.backgroundColor = .black
-        mask.addSubview(heroPatch)
+        mask.content.addSubview(heroPatch)
         detailView.mask = mask
 
         detail.setHeroCrop(flight: false) // crop morph animates with the spring
@@ -3704,7 +3996,7 @@ final class MorphDismissController: NSObject {
             heroPatch.frame = restingHero
             // Corners grow from the card's radius to the display's own,
             // staying concentric with the screen.
-            mask.layer.cornerRadius = self.displayRadius
+            mask.setRadii(.uniform(self.displayRadius))
             navView.transform = self.recedeTransform(0.94)
             scrim.alpha = 0.25
         }
@@ -3832,7 +4124,7 @@ final class MorphDismissController: NSObject {
         heroRect = detail.currentHeroFrame()
         anchor = CGPoint(x: heroRect.midX, y: heroRect.midY)
 
-        let mask = SplitCornerView()
+        let mask = SplitCornerView(card: cardRadii)
         mask.apply(frame: detailView.bounds, radii: .uniform(displayRadius))
         detailView.mask = mask
         maskView = mask
@@ -3862,6 +4154,7 @@ final class MorphDismissController: NSObject {
         guard !isInteracting else { return }
         isInteracting = true
         detail?.markInFlight() // no drags may start during the glide below
+        detail?.flight.isClosing = true // committed: the screen retires its own chrome now, not at the landing
         let collapse = { [weak self] in
             guard let self else { return }
             armDismissal()
@@ -4012,7 +4305,7 @@ final class MorphDismissController: NSObject {
         var maskRadii = CardRadii.lerp(.uniform(displayRadius), cardRadii, progress)
         // The image's own bottom corners square off on the same progress —
         // the reveal alone would only expose the round ones underneath.
-        var heroBottom = DragTuning.lerp(ZoomStyle.cornerRadius, cardRadii.bottom, progress)
+        var heroBottom = DragTuning.lerp(ZoomStyle.cornerRadius, cardRadii.heroBottom, progress)
         // A caught flight re-enters the drag from wherever the card was
         // seized: blend from the caught pose onto the drag rule over the
         // first ~120pt of new finger travel — no jump at the catch instant.
@@ -4111,6 +4404,7 @@ final class MorphDismissController: NSObject {
                                              velocity: velocity.y)))
         #endif
         flightIsDismissal = true
+        detail?.flight.isClosing = true // committed: a drag past its threshold closes as surely as a button
         // The plane decision lands HERE, on the release pose — static and
         // finger-authored, so the swap's layout pass holds a frame the user
         // is already looking at, and a band-bound arc's whole dive plays
@@ -4375,7 +4669,7 @@ final class MorphDismissController: NSObject {
             maskView?.apply(frame: raced, radii: CardRadii.lerp(
                 pose.maskRadii, cardRadii.scaled(by: s), closing))
             detail.setHeroBottomRadius(DragTuning.lerp(
-                pose.heroBottom, cardRadii.bottom, closing))
+                pose.heroBottom, cardRadii.heroBottom, closing))
             // The crop morph rides the dive ahead of this racing mask, so
             // the band between them is image, not curtain — the curtain
             // still guards any residual sliver beneath.
@@ -4637,7 +4931,7 @@ final class MorphDismissController: NSObject {
             maskView?.apply(frame: raced, radii: CardRadii.lerp(
                 wind.maskRadiiStart, cardRadii.scaled(by: wind.s), closing))
             detail.setHeroBottomRadius(DragTuning.lerp(
-                wind.heroBottomStart, cardRadii.bottom, closing))
+                wind.heroBottomStart, cardRadii.heroBottom, closing))
             detail.setHeroCurtain(closing)
             let cf = DragTuning.smoothstep(CGFloat(elapsed / (wind.tCondense * 0.8)))
             detail.setHeroCropScrub(cf)
@@ -4683,7 +4977,7 @@ final class MorphDismissController: NSObject {
         }
         detailView.transform = target
         maskView?.apply(frame: flightHero, radii: cardRadii.scaled(by: s))
-        detail?.setHeroBottomRadius(cardRadii.bottom)
+        detail?.setHeroBottomRadius(cardRadii.heroBottom)
         detail?.setHeroCurtain(1)
         if !condensed {
             detail?.setHeroCrop(flight: true)
@@ -4827,7 +5121,7 @@ final class MorphDismissController: NSObject {
             maskView?.apply(frame: raced, radii: CardRadii.lerp(
                 flight.maskRadiiStart, cardRadii.scaled(by: flight.s), closing))
             detail.setHeroBottomRadius(DragTuning.lerp(
-                flight.heroBottomStart, cardRadii.bottom, closing))
+                flight.heroBottomStart, cardRadii.heroBottom, closing))
             detail.setHeroCurtain(closing)
             detail.setHeroCropScrub(closing)
             sceneOverlayHost?.view.alpha = pace * closing * closing
@@ -4981,7 +5275,7 @@ final class MorphDismissController: NSObject {
                 maskView.apply(frame: flightHero, radii: self.cardRadii.scaled(by: s))
                 // The image's own bottom corners square off on this same
                 // clock: they are what the reveal's new corners expose.
-                detail.setHeroBottomRadius(self.cardRadii.bottom)
+                detail.setHeroBottomRadius(self.cardRadii.heroBottom)
                 detail.setHeroCurtain(1) // curtain rides the racing crop
                 // The crop's dirty constraints resolve HERE, on the race
                 // clock: mask bottom and image bottom animate in the SAME
@@ -5229,13 +5523,14 @@ final class MorphDismissController: NSObject {
         } else {
             sourceRect = presentSourceRect
         }
-        // The open's layered mask is uniformly rounded, so its caught radius
-        // is both radii of the dismissal mask that replaces it (the hero's
-        // own bottom corners are still at rest — the open never moves them).
-        let caught = detailView.mask
-        let mask = SplitCornerView()
+        // The dismissal mask that replaces the open's layered one takes its
+        // caught corners, each its own: they are blends of the card and the
+        // display, the family this card's mask draws (the hero's own bottom
+        // corners are still at rest — the open never moves them).
+        let caught = detailView.mask as? CornerClipView
+        let mask = SplitCornerView(card: cardRadii)
         mask.apply(frame: caught?.frame ?? detailView.bounds,
-                   radii: .uniform(caught?.layer.cornerRadius ?? displayRadius))
+                   radii: caught?.radii ?? .uniform(displayRadius))
         detailView.mask = mask
         maskView = mask
         heroRect = presentRestingHeroRect

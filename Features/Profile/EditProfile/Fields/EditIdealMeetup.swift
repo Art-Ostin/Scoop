@@ -12,13 +12,15 @@ struct EditIdealMeetup: View {
     @FocusState var isFocused
     
     let vm: EditProfileViewModel
-    
+    let focusDreamDate: Bool //Opened from the Dream date box: the field takes focus as the screen arrives
+
     @State var activities: [String]
     @State var preferredDays: [String]
     @State var dreamDate: String
 
     
     @State private var showIncompleteAlert = false
+    @State private var isArriving: Bool //Opened onto the keyboard: the typing layout from the first frame, until the focus lands and takes over
 
     private let rows: [[String]] = [
         ["Drinks", "Coffee", "Brunch", "Lunch"],
@@ -30,8 +32,10 @@ struct EditIdealMeetup: View {
         "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
     ]
     
-    init(vm: EditProfileViewModel) {
+    init(vm: EditProfileViewModel, focusDreamDate: Bool = false) {
         self.vm = vm
+        self.focusDreamDate = focusDreamDate
+        _isArriving = .init(wrappedValue: focusDreamDate)
         _activities = .init(wrappedValue: vm.draft.meetupPreferences.preferredActivities)
         _preferredDays = .init(wrappedValue: vm.draft.meetupPreferences.preferredDays)
         _dreamDate = .init(wrappedValue: vm.draft.meetupPreferences.dreamDate)
@@ -41,6 +45,8 @@ struct EditIdealMeetup: View {
         content
             .keyboardDoneButton(isFocused: $isFocused, hide: .dismiss)
             .background(Color.appCanvas.ignoresSafeArea())
+            .onAppear { if focusDreamDate { isFocused = true } }
+            .onChange(of: isFocused) { if isFocused { isArriving = false } } //The focus has landed: the layout follows it from here
             .onDisappear { savePreferences() }
             .checkBeforePop(invalid: !activities.isEmpty && activities.count < 3,
                             triggerAlert: $showIncompleteAlert) { savePreferences() } //At the TAP: the list behind is current before the pop starts
@@ -59,17 +65,20 @@ extension EditIdealMeetup {
 
     private static let chipsReturnLag: TimeInterval = 0.15
 
+    //The typing layout: the chips and the days away, the field up under the title
+    private var isTyping: Bool { isFocused || isArriving }
+
     private var content: some View {
-        VStack(spacing: isFocused ? Spacing.lg : Spacing.xl) { //24 focused, 36 at rest: the field comes up to the title, the title never moves
+        VStack(spacing: isTyping ? Spacing.lg : Spacing.xl) { //24 focused, 36 at rest: the field comes up to the title, the title never moves
             VStack(alignment: .leading, spacing: 8) {
                 SignUpTitle(text: "Ideal Meetup")
                 Text("Choose at least 3")
-                    .blurPop(visible: !isFocused, scale: 1)
+                    .blurPop(visible: !isTyping, scale: 1)
                     .customCaption()
             }
 
             VStack(spacing: 24) {
-                if !isFocused {
+                if !isTyping {
                     defaultOptions
                         .transition(.asymmetric(
                             insertion: .blurPop().animation(.transition.delay(Self.chipsReturnLag)),
@@ -78,7 +87,7 @@ extension EditIdealMeetup {
                 addDreamMeet
             }
             
-            if !isFocused {
+            if !isTyping {
                 inputtedDays
                     .padding(.top, 12)
                     .transition(.asymmetric(
@@ -89,7 +98,7 @@ extension EditIdealMeetup {
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, Spacing.lg)
-        .animation(.keyboard, value: isFocused) //one transaction: the gap, the chips and the caption all leave on it
+        .animation(.keyboard, value: isTyping) //one transaction: the gap, the chips and the caption all leave on it
     }
 
     private var defaultOptions: some View {

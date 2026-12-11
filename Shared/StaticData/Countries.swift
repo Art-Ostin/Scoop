@@ -185,7 +185,7 @@ class CountryDataServices {
         CountryData(flag: "🇸🇬", name: "Singapore"),
         CountryData(flag: "🇸🇰", name: "Slovakia"),
         CountryData(flag: "🇸🇮", name: "Slovenia"),
-        CountryData(flag: "🇸🇧", name: "Solomon Islands"),
+        CountryData(flag: "🇸🇧", name: "Solomon\nIslands"), //Fixed bug doesn't wrap onto two lines naturally
         CountryData(flag: "🇸🇴", name: "Somalia"),
         CountryData(flag: "🇿🇦", name: "South Africa"),
         CountryData(flag: "🇰🇷", name: "South Korea"),

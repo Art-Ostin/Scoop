@@ -59,10 +59,10 @@ struct EditMyMedia: View {
             }
         }
         .scrollPosition(id: $selection)
+        .onScrollPhaseChange { _, phase in if phase == .idle { focusSettledPage() } }
         .scrollDismissesKeyboard(.never) //Pins the mapping across OS versions: the SDK's prose and its behaviour disagree on the default
         .safeAreaInset(edge: .bottom) {selectionMenu}
-
-        .task(id: selection) { focusSettledPage() }
+        .task { focusSettledPage() } //The first field, as the screen arrives
         .onAppear {loadValues()}
     }
 }
@@ -88,7 +88,7 @@ extension EditMyMedia {
             .font(.body(17, .bold))
             .foregroundStyle(isSelected ? .accent : .textPrimary)
             .contentShape(Rectangle())
-            .shrinkPress { selection = field }
+            .shrinkPress { withAnimation(.move) { selection = field } }
             .overlay(alignment: .bottom) { if isSelected { underLine } }
     }
     
@@ -122,15 +122,9 @@ extension EditMyMedia {
 //Functions required
 extension EditMyMedia {
     
-    //Moves the keyboard to the page the pager has landed on.
-    //`.scrollPosition(id:)` reports nil for the whole flight and the landed page at the end, so
-    //this only ever runs at rest — that gate, not a resign-and-wait, is what stops a focus change
-    //from making UIKit scroll the field into view and strand the pager half-way. Focus is handed
-    //straight from one mounted field to the next: `becomeFirstResponder` resigns the old one
-    //inside its own bracket, so first responder is never vacant and the keyboard re-targets
-    //instead of collapsing. Never write `focus = nil` here — that is what made it drop.
-    //`.task`'s hop is load-bearing: it lands the write after the tab bar's instant jump has
-    //committed its offset.
+    //Moves the keyboard to the page the pager has come to rest on: called at scroll phase .idle, never
+    //from `selection`, which changes hands half-way through a flight — a focus change there stalls the
+    //main thread mid-swipe. Handed straight from field to field: `focus = nil` collapses the keyboard.
     private func focusSettledPage() {
         guard let selection, focus != selection else { return }
         focus = selection

@@ -27,7 +27,7 @@ struct OnboardingNationality: View {
                     countriesSelected = draft.nationality
                 }
             }
-        }        
+        }
     }
 }
 
@@ -35,6 +35,7 @@ struct OnboardingNationality: View {
 struct EditNationality: View {
     let vm: EditProfileViewModel
     @State private var countriesSelected: [String]
+    @State private var showEmptyAlert: Bool = false
     
     init(vm: EditProfileViewModel) {
         self.vm = vm
@@ -43,8 +44,14 @@ struct EditNationality: View {
     
     var body: some View {
         GenericNationality(countriesSelected: $countriesSelected) { countriesSelected.toggle($0, limit: 3)}
-        .commitBeforePop { commit() } //At the TAP: the list behind is current before the pop starts
-        .onDisappear { commit() }      //A net for exits that skip the back button; a second call writes nothing
+         .checkBeforePop(invalid: countriesSelected.isEmpty, triggerAlert: $showEmptyAlert) { commit() } // ← was .commitBeforePop
+         .onDisappear { commit() }
+         .customAlertCard(                                             // ← add
+             isPresented: $showEmptyAlert,
+             title: "Error",
+             message: "Please select at least 1 nationality",
+             onOK: { showEmptyAlert.toggle() }
+         )
     }
 
     private func commit() {
@@ -60,6 +67,8 @@ struct GenericNationality: View {
 
     //Local view state
     @State private var scrollPosition: String? = "A"
+    @State private var brake = ScrollBrake()
+    @State private var letterShakes: [String: Bool] = [:] //Toggled per letter: a tap on a letter with no countries
     @Namespace private var alphabetUnderline
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: 4)
     private let alphabetColumns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 13) //Geometry: 13-column strip pitch
@@ -104,7 +113,7 @@ extension GenericNationality {
                     }
                     .padding()
                     .contentShape(Rectangle())
-                    .onTapGesture { withAnimation(.toggle) {onCountryTap(country)}}
+                    .shrinkPress {withAnimation(.toggle) {onCountryTap(country)} }
             }
             Spacer()
         }
@@ -115,13 +124,18 @@ extension GenericNationality {
 
     private var alphabet: some View {
         CustomScrollTab(height: 60) {
-            LazyVGrid(columns: alphabetColumns, spacing: Spacing.lg) {
+            LazyVGrid(columns: alphabetColumns, spacing: 18) {
                 ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), id: \.self) { char in
                     Button {
+                        guard availableLetters.contains(String(char)) else {
+                            letterShakes[String(char), default: false].toggle() //No countries under it: shake instead of jumping
+                            return
+                        }
+                        brake.stop() //A fling still coasting would win over the jump
                         withAnimation(.move) { scrollPosition = String(char) }
                     } label: {
                         Text(String(char))
-                            .font(.title(20, .bold))
+                            .font(.title(20, .semibold))
                             .foregroundStyle(letterColor(String(char)))
                             .overlay(alignment: .bottom) {
                                 if scrollPosition == String(char) {
@@ -132,9 +146,12 @@ extension GenericNationality {
                                         .matchedGeometryEffect(id: "underline", in: alphabetUnderline)
                                 }
                             }
+                            .showShakeAnimation(bool: letterShakes[String(char), default: false])
+                            .sensoryFeedback(.warning, trigger: letterShakes[String(char), default: false])
                     }
                 }
             }
+            .padding(.vertical, 24)
         }
         .animation(.toggle, value: scrollPosition)
     }
@@ -146,9 +163,9 @@ extension GenericNationality {
     
     @ViewBuilder
     private var nationalitiesView: some View {
-        let scrollAnchor = UnitPoint(x: 0.5, y: 0.12)
+        let letterHeadroom = Spacing.sm //Geometry: a jump parks the section's top on the 16pt top margin; 12 more puts the letter's cap top at 36 (SF Pro Rounded 32 draws its caps 8pt below the line top)
         ScrollView {
-            VStack(spacing: Spacing.xxl) {
+            VStack(spacing: Spacing.xxl - letterHeadroom) { //Geometry: each section's headroom is part of the gap, so it still reads as xxl
                 LazyVGrid(columns: columns, spacing: Spacing.xl) {
                     ForEach(CountryDataServices.shared.popularCountries) { country in
                         FlagItem(country: country, countriesSelected: $countriesSelected, onCountryTap: onCountryTap)
@@ -159,7 +176,7 @@ extension GenericNationality {
                 ForEach(groupedCountries, id: \.letter) {group in
                     VStack(spacing: Spacing.lg) {
                         Text(group.letter)
-                            .font(.body(32, .medium))
+                            .font(.title(32, .medium))
                             .padding(.horizontal)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(group.letter)
@@ -172,12 +189,14 @@ extension GenericNationality {
                         }
                     }
                     .scrollTargetLayout()
+                    .padding(.top, letterHeadroom)
                 }
             }
             .padding(.bottom, 200) //Geometry: lets the last letter group scroll up to the anchor
+            .background(ScrollBrake.Marker(brake: brake))
         }
         .contentMargins(.top, Spacing.md, for: .scrollContent)
-        .scrollPosition(id: $scrollPosition, anchor: scrollAnchor)
+        .scrollPosition(id: $scrollPosition, anchor: .top) //.top: a jump lines up the whole section (its ForEach id is the letter), so a lower anchor lands tall sections higher
         .frame(maxHeight: .infinity, alignment: .top)
         .customScrollFade(height: 30, showFade: true)
     }
@@ -212,14 +231,23 @@ private struct FlagItem: View {
                 .showShakeAnimation(bool: shake)
                 .sensoryFeedback(.warning, trigger: shake)
 
-            if flashMax {
-                Text("max 3")
-                    .font(.body(12, .bold))
-                    .foregroundStyle(.accent)
-            } else {
+            ZStack(alignment: .top) {
                 Text(country.name)
                     .font(.body(12, .medium))
                     .multilineTextAlignment(.center)
+                    .hidden()
+                
+                if flashMax {
+                    Text("max 3")
+                        .font(.body(12, .bold))
+                        .foregroundStyle(.accent)
+                        .transition(.blurReplace)
+                } else {
+                    Text(country.name)
+                        .font(.body(12, .medium))
+                        .multilineTextAlignment(.center)
+                        .transition(.blurReplace)
+                }
             }
         }
         .offset(y: country.name.count > 15 ? 5 : 0)
@@ -281,6 +309,7 @@ struct ScrollTitle: View {
             Text(title)
                 .font(.title(32, .bold))
                 .offset(y: 6)
+                .kerning(title == "Nationality" ? 1 : 0)
             
             Text("\(selectedCount)/\(totalCount)")
                 .font(.title(12))
@@ -313,7 +342,7 @@ struct CustomScrollTab<Content: View>: View {
             .frame(height: height)
             .padding(.vertical, Spacing.md)
             .font(.body(16, .bold))
-            .glassRectangle()
+            .glassRectangle(radius: 28)
             .shadow(.floating)
             .contentShape(Rectangle())
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -338,6 +367,43 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+///On iOS 26 a `scrollPosition` write made mid-fling loses to the momentum, which keeps coasting and writes
+///its own position back over the letter. Stopping the fling first makes the jump behave like a tap at rest
+@MainActor
+private final class ScrollBrake {
+    weak var scrollView: UIScrollView?
+
+    func stop() {
+        guard let scrollView, scrollView.isDecelerating else { return }
+        scrollView.setContentOffset(scrollView.contentOffset, animated: false) //UIKit's way to end a fling
+    }
+
+    ///Sits in the scroll's content so it can walk up to the UIScrollView SwiftUI built
+    struct Marker: UIViewRepresentable {
+        let brake: ScrollBrake
+
+        final class MarkerView: UIView {
+            var brake: ScrollBrake?
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                var view = superview
+                while let current = view, !(current is UIScrollView) { view = current.superview }
+                brake?.scrollView = view as? UIScrollView
+            }
+        }
+
+        func makeUIView(context: Context) -> MarkerView {
+            let view = MarkerView()
+            view.isUserInteractionEnabled = false
+            view.brake = brake
+            return view
+        }
+
+        func updateUIView(_ uiView: MarkerView, context: Context) {}
     }
 }
 

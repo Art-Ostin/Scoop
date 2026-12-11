@@ -704,6 +704,7 @@ final class KeyboardSettleGate {
         self.action = action
         armedAt = CACurrentMediaTime()
         let l = CADisplayLink(target: self, selector: #selector(tick))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) //The settle is counted in 60Hz frames: a ProMotion link would halve it
         l.add(to: .main, forMode: .common) //A finger tracking a scroll must not park it
         link = l
     }
@@ -1091,6 +1092,7 @@ private struct SheetKeyboardOverlapObserver: UIViewRepresentable {
                 target: self,
                 selector: #selector(updateForSheetPosition)
             )
+            displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) //The confirmation and stability counts are 60Hz frames
             displayLink.add(to: .main, forMode: .common)
             self.displayLink = displayLink
             updateForSheetPosition()

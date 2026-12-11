@@ -21,7 +21,7 @@ struct PromptsSection: View {
         Section {
             ForEach(prompts.indices, id: \.self) { i in
                 promptResponse(prompt: prompts[i].prompt, response: prompts[i].response)
-                    .editorLink(.prompt(i))
+                    .editProfileShrinkPress(.prompt(i))
                     .listRowInsets(EdgeInsets(top: 20, leading: Spacing.md, bottom: i == 2 ? 20 : Spacing.xxs, trailing: Spacing.md))
                     .listRowSeparator(.hidden)
             }

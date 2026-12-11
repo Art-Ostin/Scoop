@@ -84,6 +84,7 @@ struct OnboardingImages: View {
             ProfileImageEditor(importedImage: localImage) { updatedImage in
                 images[updatedImage.index] = updatedImage.image
             }
+            .environment(\.zoomDismiss, ZoomDismissAction(run: { selectedImage = nil })) //No zoom here: the editor's Save and Cancel close this cover instead
         }
         .animation(.transition, value: showSavingScreen)
         .overlay {

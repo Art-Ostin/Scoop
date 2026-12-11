@@ -4,8 +4,11 @@
 //
 //  Created by Art Ostin on 28/07/2025.
 //
+//
 
 import SwiftUI
+import SwiftUIFlowLayout
+
 
 struct InterestsView: View {
 
@@ -23,35 +26,40 @@ struct InterestsView: View {
 
     var body: some View {
         Section {
-            titleRow
-            ForEach(rowStarts, id: \.self) { start in
-                InterestsRow(left: interests[start],
-                             right: start + 1 < interests.count ? interests[start + 1] : nil,
-                             topInset: start == 0 ? Spacing.lg : rowInset,
-                             bottomInset: rowInset)
-                    .padding(.bottom, start == rowStarts.last ? Spacing.xs - 2 : 0)
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                header
+                FlowLayout(mode: .scrollable, items: interests, itemSpacing: Spacing.xs) { activity in
+                    activityTag(activity)
+                }
+                .padding(-Spacing.xs) //Geometry: negates FlowLayout's itemSpacing padding round every tag
+                .padding(.horizontal, -3) //Optical illusion makes it more aligned even though more out as circle
             }
+            .editProfileShrinkPress(.interests, wholeBox: true) //The whole box is the button and shrinks as one; the link is hidden, so no chevron
             .listRowSeparator(.hidden)
-            .padding(.horizontal, 1)
+            .listRowInsets(EdgeInsets(top: Spacing.md + 2, leading: Spacing.lg,
+                                      bottom: Spacing.lg, trailing: Spacing.lg))
         }
-        .listSectionSpacing(Spacing.lg) //Closes the gap to the card above
+        .listSectionSpacing(Spacing.lg)
     }
 }
 
 extension InterestsView {
-
-    //A NavigationLink, not a plain heading: it wears the same system chevron as the rows in the cards above, and opens the same screen the pairs do
-    private var titleRow: some View {
-        NavigationLink(value: EditProfileRoute.interests) {
+    
+    private func activityTag(_ activity: String) -> some View {
+        EditProfileOptionCapsule(text: activity)
+    }
+    
+    private var header: some View {
+        HStack {
             Text("Interests")
                 .font(.body(.bold))
                 .foregroundStyle(Color.textPrimary)
-                .offset(y: 0.5) //Geometry: holds the heading still while the row lifts the chevron
+            Spacer()
+            Image("EditGray")
+                .accessibilityHidden(true)
+                .offset(y: -1.5) //Vertically lines up better
+            
         }
-            .offset(y: -0.5) //Geometry: the system chevron sits low against the heading's cap height
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: Spacing.md + 2, leading: Spacing.lg,
-                                      bottom: 0, trailing: Spacing.lg))
     }
 }
 
@@ -77,3 +85,22 @@ private struct InterestsRow: View {
         .editProfileRow(top: topInset, bottom: bottomInset)
     }
 }
+
+/*
+ 
+ private var titleRow: some View {
+     NavigationLink(value: EditProfileRoute.interests) {
+         Text("Interests")
+             .font(.body(.bold))
+             .foregroundStyle(Color.textPrimary)
+             .offset(y: 0.5) //Geometry: holds the heading still while the row lifts the chevron
+     }
+         .offset(y: -0.5) //Geometry: the system chevron sits low against the heading's cap height
+         .listRowSeparator(.hidden)
+         .listRowInsets(EdgeInsets(top: Spacing.md + 2, leading: Spacing.lg,
+                                   bottom: 0, trailing: Spacing.lg))
+ }
+
+ 
+ 
+ */

@@ -22,6 +22,7 @@ enum EditProfileRoute: Hashable {
     case myLifeAs
     case desiredAgeRange
     case meetupPreferences
+    case dreamDate //The meetup editor again, opened with its dream-date field already focused
     case lookingFor
 }
 
@@ -40,7 +41,7 @@ struct EditProfileContainer: View {
     @State private var path: [EditProfileRoute] = [] //Non-empty (an edit screen is pushed) hides certain views
     @State private var saveLabelWidth: CGFloat = 0 //Measured, so the lens knows how wide to grow
     @State private var popGuard: (() -> Bool)? = nil //Set by a pushed screen that can refuse to be left
-    @State private var isEditingImage = false //A photo editor is up; its drag is not the cover's
+    @State private var photoEditor = PhotoEditorPresence.closed //A photo editor is up or landing; its drag is not the cover's
     @State private var isReorderingImage = false //A photo is lifted in the grid; its drag is not the cover's
     @State private var isSaving = false //A write is in flight: no second tap, no X, no swipe until it lands or fails
     @State private var showSaveError = false
@@ -57,7 +58,7 @@ struct EditProfileContainer: View {
         .overlay(alignment: .bottom) { editProfileButton }
         .overlay(alignment: .topLeading) { leadingAction }
         .overlay(alignment: .topTrailing) { editProfileDismissButton }
-        .interactiveDismissDisabled(!path.isEmpty || isEditingImage || isReorderingImage || isSaving) //Also gates the cover's swipe down: a save in flight or a photo in the air can't be swiped away
+        .interactiveDismissDisabled(!path.isEmpty || photoEditor != .closed || isReorderingImage || isSaving) //Also gates the cover's swipe down: a save in flight or a photo in the air can't be swiped away
         .customLoadingScreen(isPresented: showSavingScreen, text: "Updating Profile")
         .customAlertCard(isPresented: $showSaveError, title: "Not Saved", message: saveErrorMessage,
                          onOK: { showSaveError = false }) //Raised in the cover: the root banner would sit behind it
@@ -72,7 +73,7 @@ extension EditProfileContainer {
     private var editProfileView: some View {
         ZoomNavigationStack {
             NavigationStack(path: $path) { // As EditProfile appears in full screen cover
-                EditProfileView(vm: vm, isEditingImage: $isEditingImage, isReorderingImage: $isReorderingImage)
+                EditProfileView(vm: vm, photoEditor: $photoEditor, isReorderingImage: $isReorderingImage)
                     .mask { Rectangle().ignoresSafeArea(edges: .vertical) } //Fixes bug
                     .navigationDestination(for: EditProfileRoute.self, destination: destination)
             }
@@ -89,6 +90,8 @@ extension EditProfileContainer {
             .transition(.move(edge: .leading))
     }
     
+    private static let toggleReturnLag: TimeInterval = 0.15 //A photo swiped away is still down over the toggle's seat when its close commits
+
     @ViewBuilder
     private var editProfileButton: some View {
         let visible = path.isEmpty
@@ -99,7 +102,7 @@ extension EditProfileContainer {
             .opacityPop(visible: visible)
             .allowsHitTesting(visible) //An opacity-0 view still takes taps
             .animation(visible ? .transition : .quick, value: visible)
-            .blurPop(visible: !isEditingImage) //Out of the photo editor's way
+            .blurPop(visible: photoEditor != .open, show: PopMotion.spring.delay(Self.toggleReturnLag)) //Out of the photo editor's way; back a beat into its photo's collapse
             .ignoresSafeArea(.keyboard)
     }
 }
@@ -138,7 +141,7 @@ extension EditProfileContainer {
         .opacityPop(visible: visible, anchor: .leading) //Pinned to the edge, so it shrinks toward it
         .allowsHitTesting(visible) //opacityPop leaves it mounted at opacity 0
         .animation(isRoot ? .present : .expand, value: visible)
-        .blurPop(visible: !isEditingImage, anchor: .leading) //Out of the photo editor's way
+        .blurPop(visible: photoEditor != .open, anchor: .leading) //Out of the photo editor's way; back as its photo collapses
         .padding(.leading, Spacing.md)
         .offset(y: isEdit ? 0 : 6) //Fixes bug and lines up with title
     }
@@ -158,7 +161,7 @@ extension EditProfileContainer {
         .animation(.move, value: shrinkDismiss)
         .opacity(path.isEmpty ? 1 : 0) //Hide the view when in an edit view
         .allowsHitTesting(path.isEmpty && !isSaving)
-        .blurPop(visible: !isEditingImage, anchor: .trailing) //Out of the photo editor's way
+        .blurPop(visible: photoEditor != .open, anchor: .trailing) //Out of the photo editor's way; back as its photo collapses
         .padding(.trailing, Spacing.md)
     }
 }
@@ -213,6 +216,7 @@ extension EditProfileContainer {
             case .languages:             EditLanguages(vm: vm)
             case .desiredAgeRange:       EditPreferredYears(vm: vm)
             case .meetupPreferences:     EditIdealMeetup(vm: vm)
+            case .dreamDate:             EditIdealMeetup(vm: vm, focusDreamDate: true)
             case .lookingFor:            EditLookingFor(vm: vm)
             }
         }

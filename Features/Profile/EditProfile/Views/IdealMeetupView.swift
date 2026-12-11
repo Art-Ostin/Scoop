@@ -19,48 +19,54 @@ struct IdealMeetupView: View {
 
     var body: some View {
         Section {
-            card
-                .accessibilityElement(children: .ignore) //One summary — before editorLink, so its combine keeps the button trait
-                .accessibilityLabel("Ideal meetup")
-                .accessibilityValue(accessibilitySummary)
-                .editorLink(.meetupPreferences)
-                .listRowInsets(EdgeInsets(top: Spacing.lg, leading: Spacing.md, bottom: Spacing.lg, trailing: Spacing.md))
+            if isEmpty {
+                invitation
+            } else {
+                box("Go-to dates", value: activitiesSummary, top: Spacing.lg) { activitiesRow }
+                box("Best days", value: daysSummary) { dayStrip }
+                box("Dream date", value: dreamDateSummary, bottom: Spacing.lg, route: .dreamDate) { dreamQuote } //Typed, so it opens straight onto the keyboard
+            }
         } header: {
             HStack {
                 Text("Meetup Preferences")
                     .padding(.leading, -Spacing.sm) //Geometry: negates the header's row inset so it lines up with the large title
                 Spacer()
-                //On the header, not the card: one editor holds all three answers, so the pencil sits on the group's name
+                //On the header, not a box: one editor holds all three answers, so the pencil sits on the group's name
                 NavigationLink(value: EditProfileRoute.meetupPreferences) {
                     Image(isEmpty ? "EditButton" : "EditGray")
                         .expandHitArea()
                 }
                 .buttonStyle(.plain)
-                .accessibilityHidden(true) //The card is already the VoiceOver button for this editor
+                .accessibilityHidden(true) //The rows are already the VoiceOver buttons for this editor
             }
         }
     }
 }
 
-//The card: three answers, or one invitation when there are none
+//The rows: three answers, each box a row of its own so a press shrinks only the box under the finger — or one invitation when there are none
 extension IdealMeetupView {
 
-    private var card: some View {
-        Group {
-            if isEmpty {
-                addText("Add your ideal meetup")
-            } else {
-                VStack(alignment: .leading, spacing: Spacing.lg) {
-                    answer("Go-to dates") { activitiesRow }
-                        .meetupBorder(isEmpty: isEmpty)
-                    answer("Best days") { dayStrip }
-                        .meetupBorder(isEmpty: isEmpty)
-                    answer("Dream date") { dreamQuote }
-                        .meetupBorder(isEmpty: isEmpty)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading) //Full width even as one short line, so VoiceOver's focus ring frames the card, not the sentence
+    private var invitation: some View {
+        addText("Add your ideal meetup")
+            .frame(maxWidth: .infinity, alignment: .leading) //Full width even as one short line, so VoiceOver's focus ring frames the row, not the sentence
+            .accessibilityElement(children: .ignore) //Before the link, so its combine keeps the button trait
+            .accessibilityLabel("Ideal meetup")
+            .accessibilityValue("Add your ideal meetup")
+            .editProfileShrinkPress(.meetupPreferences, wholeBox: true) //No box of its own yet, so the section's white box is what shrinks
+            .listRowInsets(EdgeInsets(top: Spacing.lg, leading: Spacing.md, bottom: Spacing.lg, trailing: Spacing.md))
+    }
+
+    //The top and bottom insets share out the 24pt between two boxes, so a touch in the gap belongs to the nearer one
+    private func box<Content: View>(_ title: String, value: String, top: CGFloat = Spacing.sm, bottom: CGFloat = Spacing.sm,
+                                    route: EditProfileRoute = .meetupPreferences, @ViewBuilder content: () -> Content) -> some View {
+        answer(title, content: content)
+            .meetupBorder(isEmpty: isEmpty)
+            .accessibilityElement(children: .ignore) //One summary a box — before the link, so its combine keeps the button trait
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+            .editProfileShrinkPress(route)
+            .listRowInsets(EdgeInsets(top: top, leading: Spacing.md, bottom: bottom, trailing: Spacing.md))
+            .listRowSeparator(.hidden)
     }
 
     private func answer<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -126,14 +132,7 @@ extension IdealMeetupView {
     }
 
     private func activityTag(_ activity: String) -> some View {
-        Text(activity)
-            .font(.body(15))
-            .foregroundStyle(Color.textPrimary)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .capsuleStroke(lineWidth: 0.5, color: Color.borderLight)
+        EditProfileOptionCapsule(text: activity)
     }
 }
 
@@ -202,19 +201,21 @@ extension IdealMeetupView {
         activities.isEmpty && preferredDays.isEmpty && dreamDate.isEmpty
     }
 
-    //What VoiceOver reads for the card: only the answers given, with full day names
-    private var accessibilitySummary: String {
-        guard !isEmpty else { return "Add your ideal meetup" }
+    //What VoiceOver reads for each box: its answer, with full day names, or the "Add" the box shows
+    private var activitiesSummary: String {
+        activities.isEmpty ? "Add" : activities.formatted(.list(type: .and))
+    }
+
+    private var daysSummary: String {
         let dayNames = Calendar.current.weekdaySymbols //Sunday first, whatever the locale's first weekday
         let days = Self.weekdays.indices
             .filter { preferredDays.contains(Self.weekdays[$0]) }
             .map { dayNames[($0 + 1) % 7] }
-        let parts: [String?] = [
-            activities.isEmpty ? nil : "What: " + activities.formatted(.list(type: .and)),
-            days.isEmpty ? nil : "When: " + days.formatted(.list(type: .and)),
-            dreamDate.isEmpty ? nil : "Dream date: " + dreamDate
-        ]
-        return parts.compactMap { $0 }.joined(separator: ". ")
+        return days.isEmpty ? "Add" : days.formatted(.list(type: .and))
+    }
+
+    private var dreamDateSummary: String {
+        dreamDate.isEmpty ? "Add" : dreamDate
     }
 }
 
@@ -227,5 +228,21 @@ extension View {
             .padding(.vertical, 16)
             .overlay(RoundedRectangle(cornerRadius: CornerRadius.sm)
                 .stroke(isEmpty ? .accent : Color.border, lineWidth: 0.5))
+    }
+}
+
+struct EditProfileOptionCapsule: View {
+    
+    let text: String
+    
+    var body: some View {
+            Text(text)
+                .font(.body(15))
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, Spacing.sm)
+                .padding(.vertical, Spacing.xs)
+                .capsuleStroke(lineWidth: 0.5, color: Color.borderLight)
     }
 }
