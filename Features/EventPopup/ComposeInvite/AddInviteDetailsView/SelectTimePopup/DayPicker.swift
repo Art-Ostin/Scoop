@@ -36,20 +36,21 @@ struct DayPicker: View {
 extension DayPicker {
     
     var daysOfMonthText: some View {
-        ForEach(availableDays.indices, id: \.self) { idx in
-            let day = availableDays[idx]
-            DayCell(day: day, isSelected: proposedTimes.contains(day: day)) {
-                selectDay(day: day)
+        ForEach(gridDays.indices, id: \.self) { idx in
+            let day = gridDays[idx]
+            let isAvailable = idx < dayCount
+            DayCell(day: day, isSelected: proposedTimes.contains(day: day), isAvailable: isAvailable) {
+                isAvailable ? selectDay(day: day) : refuseDay()
             }
         }
     }
     
     var dayOfWeekText: some View {
         ForEach(0..<7) { idx in
-            Text(availableDays[idx].formatted(.dateTime.weekday(.abbreviated)))
+            Text(availableDays[idx].formatted(.dateTime.weekday(.short))) //Two letters ("Mo", "Tu"): the row starts on today, so one letter would be ambiguous
                 .font(.body(12, .medium))
                 .foregroundStyle(Color.textTertiary)
-                .fixedSize() //Natural width, centred on its 28pt track (24.5pt at most); only guards against truncation
+                .fixedSize() //Natural width, centred on its 28pt track; only guards against truncation
         }
     }
 }
@@ -57,14 +58,25 @@ extension DayPicker {
 //Functions
 extension DayPicker {
 
-    var availableDays: [Date] {
+    var availableDays: [Date] { days(dayCount) }
+
+    //The selectable days, then the greyed ones that fill out the last row of seven
+    var gridDays: [Date] { days(dayCount + (7 - dayCount % 7) % 7) }
+
+    func days(_ count: Int) -> [Date] {
         let calendar = Calendar.current
         let startOfToday = calendar.startOfDay(for: Date())
-        return (0..<dayCount).compactMap { offset in
+        return (0..<count).compactMap { offset in
             calendar.date(byAdding: .day, value: offset, to: startOfToday)
         }
     }
     
+    //Past the horizon: nothing is picked, the cell shakes and the title says why
+    func refuseDay() -> Bool {
+        dayWarning = .dayUnavailable
+        return true
+    }
+
     func selectDay(day: Date) -> Bool {
         let hitMax = proposedTimes.updateDate(day: day, hour: selectedHour, minute: selectedMinute)
         if hitMax { dayWarning = .maxReached }
@@ -78,6 +90,8 @@ struct DayCell: View {
     
     let day: Date
     let isSelected: Bool
+    var isAvailable = true //Off for the greyed days past the horizon
+    var matchesRowAnswers = false //Edit Profile's grid: the face and grey of that list's answers ("Name", "Sex"), a step larger, in place of the popup's numerals
     
     let onTap: () -> Bool
 
@@ -98,16 +112,18 @@ struct DayCell: View {
     }
     var body: some View {
         Button {
-            if onTap() { shake.toggle() } else { selectionTick += 1 } //Returns bool: true = max reached → shake, not a click
+            if onTap() { shake.toggle() } else { selectionTick += 1 } //Returns bool: true = refused (max reached, or a greyed day) → shake, not a click
         } label: {
             Text(day, format: .dateTime.day())
-                .font(.numeral(19, isSelected ? .semibold : .regular)) //SF, as the wheel below is — the family matches, not the point size
-                .foregroundStyle(isSelected ? .white : isToday ? Color.textAccent : Color.textPrimary)
+                .font(matchesRowAnswers ? .body(17) : .numeral(19, isSelected ? .semibold : .regular)) //SF, as the wheel below is — the family matches, not the point size
+                .foregroundStyle(isSelected ? .white : !isAvailable ? Color.textPlaceholder : isToday ? Color.textAccent
+                                 : matchesRowAnswers ? Color.textTertiary : Color.textPrimary)
                 .frame(width: Self.dotFrame, height: Self.dotFrame, alignment: .center)
                 .background {
                     Circle()
                         .fill(Color.blackFill)
                         .padding(Self.dotInset)
+                        .offset(y: -0.5) //Geometry: optical — digits carry their weight at the top, so the dot rides up to meet them (the numeral stays on its row)
                         .modifier(SelectionDotAppearance(progress: isSelected ? 1 : 0)) // always mounted; grows/fades in place
                 }
                 .animation(.selectionDot, value: isSelected)

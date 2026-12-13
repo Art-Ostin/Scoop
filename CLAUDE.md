@@ -164,10 +164,10 @@ Features/<Name>/
   Animation on the cell's content. Never a SwiftUI gesture on the row (it stops pushing), a Button that writes the
   path (the List drops 52pt), or `PressAnimation` fed from a flag (it lands in one frame); any SwiftUI-driven
   release also jumps after the push's main-thread stall. Each spring keeps its own key. `wholeBox: true` shrinks a
-  one-row section's white box itself (Interests, the empty Meetup Preferences row): its rounded corners are the cell
+  one-row section's white box itself (Interests, Meetup Preferences): its rounded corners are the cell
   layer's clip, so the scale rides the cell's own `transform` as animations only — a model write there is reset by
   the List's next layout pass. The press follows the row, so boxes that shrink one at a time are one row each (the
-  three Meetup Preferences boxes), their insets sharing out the gap between them.
+  three prompt cards), their insets sharing out the gap between them.
 - `CustomMenu` content/footer renders in a separate UIWindow: it must be its own `View` struct,
   or `@Environment(\.customMenuDismiss)` silently no-ops.
 - Photo grids reorder through `Shared/Modifiers/ReorderableGrid.swift`: `.reorderableGrid` on the grid and

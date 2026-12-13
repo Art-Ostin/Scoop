@@ -7,7 +7,8 @@
 
 import SwiftUI
 
-enum DayWarning: String { case maxReached = "Max 3", dayUnavailable = "Day Unavailable" }
+//Shown in the counter's place. dayUnavailable: a greyed day was tapped (today plus horizonDays − 1 more are on offer)
+enum DayWarning: String { case maxReached = "Max 3", dayUnavailable = "Next 10 days only" }
 
 struct SelectTimeView: View {
 
@@ -94,7 +95,7 @@ private extension SelectTimeView {
 
     func clickedUnavailableDay() async {
         guard warning != nil else { return }
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(for: .seconds(warning == .dayUnavailable ? 2 : 1)) //A phrase needs longer than "Max 3"
         warning = nil
     }
 

@@ -47,6 +47,7 @@ extension MeetContainer {
             ForEach(vm.profiles) { profile in
                 profileCard(profile)
             }
+            AvailabilityCard(marks: Bindable(vm).availability) //Under the last profile: the same days Edit Profile shows
         }
     }
              

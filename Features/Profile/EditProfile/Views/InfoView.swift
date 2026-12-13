@@ -41,22 +41,25 @@ struct ExtraInfo: View {
     private var items: [EditPreview] {
         let u = vm.draft
 
-        //Movie, song, book with a middle dot between them. Dots and dashes hold to the word before, so a wrapped line never starts with one
-        let favouriteMedia = [u.favouriteMovie, u.favouriteSong, u.favouriteBook].compactMap { $0 }
-            .joined(separator: "\u{00A0}· ")
-            .replacingOccurrences(of: " - ", with: "\u{00A0}- ")
+        //Movie, song, book with a middle dot between them, longest answer first: all three, then two and "+1", then one and "+2".
+        //The row shows the first that fits its line, so a title is never cut short while a whole one would fit
+        let media = [u.favouriteMovie, u.favouriteSong, u.favouriteBook].compactMap { $0 }
+        let mediaAnswers = media.indices.reversed().map { last in
+            media[...last].joined(separator: " · ") + (last < media.count - 1 ? " +\(media.count - 1 - last)" : "")
+        }
 
         //The first two languages, then a count of the rest: "English, French +2"
         let extraLanguages = u.languages.count - 2
         let languages = u.languages.prefix(2).joined(separator: ", ") + (extraLanguages > 0 ? " +\(extraLanguages)" : "")
 
         return [
-            EditPreview(title: "Seeking", subHeading: u.lookingForText, response: [u.lookingFor], route: .lookingFor),
+            EditPreview(title: "Seeking", subHeading: u.lookingForText, response: [GenericLookingFor.option(for: u.lookingFor)], route: .lookingFor), //As the editor words it
             EditPreview(title: "Degree", response: [u.degree], route: .textField(.degree)),
             EditPreview(title: "Hometown", response: [u.hometown], route: .textField(.hometown)),
-            EditPreview(title: "Vices", response: [""], route: .lifestyle),
-            EditPreview(title: "Media", response: [favouriteMedia], route: .myLifeAs, wraps: true),
-            EditPreview(title: "Languages", response: [languages], route: .languages)
+            EditPreview(title: "Media", response: [mediaAnswers.first ?? ""], route: .myLifeAs,
+                        shorterAnswers: Array(mediaAnswers.dropFirst())),
+            EditPreview(title: "Languages", response: [languages], route: .languages),
+            EditPreview(title: "Vices", response: [""], route: .lifestyle) //Last: the one row that answers in icons closes the box, under the rows of words
         ]
     }
 
@@ -72,13 +75,13 @@ struct ExtraInfo: View {
         Section("Extra") {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, info in
                 ListItem(title: info.title, subHeading: info.subHeading, response: info.response, value: info.route,
-                         wraps: info.wraps, showsDivider: index < items.count - 1,
+                         shorterAnswers: info.shorterAnswers, showsDivider: index < items.count - 1,
                          vices: info.route == .lifestyle ? vices : nil)
                     .padding(.top, index == 0 ? Spacing.xs : 0)
                     .padding(.bottom, index == items.count - 1 ? Spacing.xs : 0)
             }
         }
-        .listSectionSpacing(Spacing.xl) //The List's own value, written out: holds Extra's half of the gap still while Interests below sets a tighter one
+        //No spacing of its own, on purpose: written out — even as the List's xl — it would hold half the gap below open against Interests' zero
     }
 }
 
@@ -87,15 +90,16 @@ struct EditPreview: Identifiable {
     let subHeading: String?
     let response: [String]
     let route: EditProfileRoute
-    let wraps: Bool
+    let shorterAnswers: [String]
 
     var id: EditProfileRoute { route }
 
-    init(title: String, subHeading: String? = nil, response: [String], route: EditProfileRoute, wraps: Bool = false) {
+    init(title: String, subHeading: String? = nil, response: [String], route: EditProfileRoute,
+         shorterAnswers: [String] = []) {
         self.title = title
         self.subHeading = subHeading
         self.response = response
         self.route = route
-        self.wraps = wraps
+        self.shorterAnswers = shorterAnswers
     }
 }

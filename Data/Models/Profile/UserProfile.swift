@@ -23,7 +23,7 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
     var nationality: [String]
     var lookingFor: String
     var lookingForText: String
-//    var university: University
+    var university: University
     var degree: String
     var meetupPreferences: MeetupPreferences = MeetupPreferences(preferredActivities: [], preferredDays: [], dreamDate: "")
     

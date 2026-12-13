@@ -46,7 +46,7 @@ struct ViceItem: View {
     private let iconSize: CGFloat = 18
     private let boxSize: CGFloat = 25 //The icon plus the mark's overhang past its corner
 
-    //A yes or an occasionally reads a step under the mark; a no, or no answer yet, steps right back
+    //A yes or an occasionally wears the mark's own grey; a no, or no answer yet, steps right back
     private var iconColor: Color {
         switch status {
         case .yes, .occasionally: .textSecondary
@@ -66,7 +66,7 @@ struct ViceItem: View {
             .overlay {
                 if let status {
                     ViceMark(status: status)
-                        .stroke(Color.textPrimary, style: ViceMark.stroke(ViceMark.lineWidth))
+                        .stroke(Color.textSecondary, style: ViceMark.stroke(ViceMark.lineWidth)) //A step under the row titles, so nothing in the answer column is black
                 }
             }
     }

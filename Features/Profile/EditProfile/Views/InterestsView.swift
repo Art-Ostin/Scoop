@@ -45,7 +45,7 @@ struct InterestsView: View {
                 .listRowInsets(EdgeInsets())
                 .accessibilityHidden(true)
         }
-        .listSectionSpacing(0) //18pt less above than the List's xl — a section spends half its spacing on each side, so Preferences gives the 18 back below
+        .listSectionSpacing(0) //The tight gap on both sides: Extra above and Meetup Preferences below write no spacing of their own, so this zero sets each gap whole and the two match. A neighbour that writes one takes half the difference back
     }
 }
 
@@ -58,7 +58,7 @@ extension InterestsView {
     private var header: some View {
         HStack {
             Text("Interests")
-                .font(.body(.bold))
+                .font(.body(.medium)) //The row titles' weight (ListItem)
                 .foregroundStyle(Color.textPrimary)
             Spacer()
             Image("EditGray")

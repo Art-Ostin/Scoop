@@ -63,6 +63,9 @@ final class TaskBag {
     var profilesHaveLoaded: Bool = false
     
     var profiles: [PendingProfile] = []
+    // TODO: load from the profile and save back. Until then the Availability marks live here, for this run of the app only:
+    // one copy, so Edit Profile and Meet show the same days
+    var availability: [Date: DayAvailability] = [:]
     var declinedProfiles: [DeclinedProfile] = []
     var declinedEvents: [EventProfile] = []
 

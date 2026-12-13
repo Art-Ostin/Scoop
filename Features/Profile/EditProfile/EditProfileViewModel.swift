@@ -26,6 +26,11 @@ import SwiftUI
     @ObservationIgnored private var importedGallery: [String] //The stored imagePathURL `images` were loaded from
     private(set) var didSave = false //A save leaves the edits above in place, so showSaveButton alone still reads true after one
     private(set) var didDiscard = false //Cancel's Discard, answered in the cover: the presenter has no save left to offer
+    //The Availability box's marks: the session's one copy, which Meet shows too (see Session.availability)
+    var availability: [Date: DayAvailability] {
+        get { session.availability }
+        set { session.availability = newValue }
+    }
 
     init(session: Session, storageService: StorageServicing, userRepo: UserRepository, imageLoader: ImageLoading,
          importedImages: [UIImage], importedGallery: [String]) {

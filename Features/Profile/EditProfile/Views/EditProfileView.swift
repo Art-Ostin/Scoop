@@ -20,11 +20,11 @@ struct EditProfileView: View {
         //One scroll view: the photo grid is a bare row so it scrolls with the sections
         List {
             ProfileImages(vm: vm, photoEditor: $photoEditor)
-            IdealMeetupView(vm: vm)
             PromptsSection(vm: vm)
             CoreInfo(vm: vm)
             ExtraInfo(vm: vm)
             InterestsView(vm: vm)
+            IdealMeetupView(vm: vm)
             PreferencesView(vm: vm)
         }
         .listSectionSpacing(Spacing.xl)

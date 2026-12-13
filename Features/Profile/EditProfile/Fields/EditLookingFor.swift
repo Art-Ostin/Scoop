@@ -85,11 +85,11 @@ struct GenericLookingFor: View {
     @FocusState var isFocused: Bool
     
     let selectedTexts: [String] = [
-        "Long Term Relationship",
-        "Short Term Relationship",
-        "Something Casual",
-        "Long Term, open to Short",
-        "Short Term, open to Long",
+        "Long term relationship",
+        "Short term relationship",
+        "Something casual",
+        "Long term, open to short",
+        "Short term, open to long",
         "Still deciding"
     ]
 
@@ -99,11 +99,17 @@ struct GenericLookingFor: View {
             .background(Color.appCanvas.ignoresSafeArea())
     }
 
-    //The values profiles already carry from the three-option Seeking picker this screen replaces
+    //The values profiles already carry: from the three-option Seeking picker this screen replaces, and
+    //from this screen's options as they were capitalised before
     private static let legacyOptions: [String: String] = [
-        "Long-term": "Long Term Relationship",
-        "Short-term": "Short Term Relationship",
+        "Long-term": "Long term relationship",
+        "Short-term": "Short term relationship",
         "Undecided": "Still deciding",
+        "Long Term Relationship": "Long term relationship",
+        "Short Term Relationship": "Short term relationship",
+        "Something Casual": "Something casual",
+        "Long Term, open to Short": "Long term, open to short",
+        "Short Term, open to Long": "Short term, open to long",
     ]
 
     //The row a stored value selects: a legacy value lands on its new option, anything else as it is

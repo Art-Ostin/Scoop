@@ -191,7 +191,8 @@ struct PromptInput: View {
     //Local view state
     @State private var floorHeight: CGFloat = 0 //`floorLines` of this field's own type, measured — see `floorTwin`
 
-    private var floorLines: Int { isLookingFor ? 2 : 4 }
+    private var isIdealMeetup: Bool { !isPrompt && !isLookingFor }
+    private var floorLines: Int { isLookingFor ? 2 : 5 }
     private var floorProbe: String { Array(repeating: "x", count: floorLines).joined(separator: "\n") }
     private static let probeWidth: CGFloat = 100 //Geometry: room for the probe's one-letter lines, no more
 
@@ -199,7 +200,7 @@ struct PromptInput: View {
         isLookingFor ? (horizontal: Spacing.md, vertical: 19.5) : (horizontal: 22, vertical: Spacing.lg)
     }
 
-    var placeholderText: String { isPrompt ? "Type your response here" : isLookingFor ? "Describe the kind of thing you want" : "Describe the Dream Meetup..."}
+    var placeholderText: String { isPrompt ? "Type your response here" : isLookingFor ? "Describe the kind of thing you want" : "Explain in a bit more detail what sort of thing you would like to do..."}
     var cornerRadius: CGFloat { isPrompt ? CornerRadius.xl : CornerRadius.md }
     var maxChars: Int { isPrompt || isLookingFor ? 110 : 200 }
     //The prompts' fixed box. Nothing here sizes the growing field — that holds at `floorLines`
@@ -241,7 +242,8 @@ struct PromptInput: View {
             
             if text.isEmpty {
                 Text(placeholderText)
-                    .font(.body(17, .medium))
+                    .font(.body(17, isIdealMeetup ? .italic : .medium)) //Ideal Meetup's hint is a two-line sentence: italic sets it apart from typed text
+                    .lineSpacing(isIdealMeetup ? 8 : 0) //…and it takes the typed text's own line spacing, so its lines sit where typed ones will
                     .foregroundStyle(Color.textPlaceholder)
                     .padding(.horizontal, textInset.horizontal) //Geometry: on the field's own text — see `textInset`
                     .padding(.vertical, textInset.vertical)
@@ -252,7 +254,7 @@ struct PromptInput: View {
     }
 
     //The prompts keep the box they have: a fixed four-ish lines that scrolls. Ideal Meetup's and Looking
-    //For's grow — they stand at `floorLines` (four, two) and take a line at a time as the text wraps past them
+    //For's grow — they stand at `floorLines` (five, two) and take a line at a time as the text wraps past them
     @ViewBuilder
     private var editor: some View {
         if isPrompt {

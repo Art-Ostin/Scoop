@@ -53,7 +53,7 @@ struct ListItem<Value: Hashable>: View {
     var response: [String]
         
     let value: Value
-    var wraps = false //Too long for one line: steps down to the small italic and wraps onto two (Media)
+    var shorterAnswers: [String] = [] //Tried in turn when the answer is too long for its line (Media: fewer titles and a count)
     var showsDivider = true //Off for the last row in a section
     var vices: VicesRow? = nil //Vices: the four icons stand in for the answer text
 
@@ -81,14 +81,10 @@ struct ListItem<Value: Hashable>: View {
                 } else {
                     VStack(alignment: .trailing, spacing: Spacing.hairline) {
                         ViewThatFits(in: .horizontal) { //The first that fits the width; the last one regardless
-                            Text(answer)
-                                .font(.body(15))
-                                .lineLimit(1) //One line, then "…"
-
-                            if wraps {
-                                Text(answer)
-                                    .font(.body(13, .regularItalic))
-                                    .lineLimit(2) //Two lines, then "…"
+                            ForEach([answer] + shorterAnswers, id: \.self) { text in
+                                Text(text)
+                                    .font(.body(15))
+                                    .lineLimit(1) //One line, then "…"
                             }
                         }
                         .foregroundStyle(isEmpty ? Color.textPlaceholder : Color.textTertiary)

@@ -14,6 +14,40 @@ struct MeetupPreferences: Codable, Hashable {
     var daysUpdatedAt: Date? = nil //When the days last changed. Nil until they first do, and on profiles saved before the stamp existed
 }
 
+//What a day in the Availability grid says about you: nothing yet, a day you'd like, or a day you can't do
+enum DayAvailability {
+    case open, preferred, notFree
+
+    //One tap moves a day on: open → preferred → not free → open
+    var next: DayAvailability {
+        switch self {
+        case .open: .preferred
+        case .preferred: .notFree
+        case .notFree: .open
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .open: "Open"
+        case .preferred: "Preferred"
+        case .notFree: "Not free"
+        }
+    }
+}
+
+//The kinds of meetup on offer, in the rows the editor's grid shows them. One list: the Edit Profile card orders a person's picks by it too
+extension MeetupPreferences {
+
+    static let activityRows: [[String]] = [
+        ["Drinks", "Coffee", "Brunch", "Lunch"],
+        ["Live Music", "Double Date", "Social Meet"],
+        ["Dinner", "Rave", "A Walk", "Pastries"],
+        ["A Movie", "Thrifting", "Park", "Ice Cream"],
+        ["Study Date", "Pub Quiz", "Museum"]
+    ]
+}
+
 //The days' active week: the day they changed through the same weekday a week on ("Jul 10 – 17"), then nothing until they change again
 extension MeetupPreferences {
 

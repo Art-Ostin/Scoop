@@ -32,6 +32,11 @@ import SwiftUI
     }
 
     var profiles: [PendingProfile] { session.profiles }
+    //The Availability card's marks: the session's one copy, which Edit Profile shows too (see Session.availability)
+    var availability: [Date: DayAvailability] {
+        get { session.availability }
+        set { session.availability = newValue }
+    }
     var pendingInvites: [PendingProfile] { session.profiles } // TODO: back with real pending invites
     var user: UserProfile { session.user }
     var events: [EventProfile] { session.events} //Calendar View needs to store if the user has any events.

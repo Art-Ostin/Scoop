@@ -22,7 +22,7 @@ struct UserKeyInfo: View {
         Divider().background(Color.border)
         InfoItem(image: "ScholarStyle", info: p.degree)
         Divider().background(Color.border)
-        InfoItem(image: "magnifyingglass", info: p.lookingFor)
+        InfoItem(image: "magnifyingglass", info: GenericLookingFor.option(for: p.lookingFor)) //As the editor words it, whatever spelling the profile carries
     }
 }
 

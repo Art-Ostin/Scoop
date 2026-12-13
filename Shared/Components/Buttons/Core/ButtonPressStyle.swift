@@ -260,7 +260,7 @@ extension View {
 
     
     
-    //Styles a Button or NavigationLink that already exists (ScoopButton, the Meetup Preferences pencil) with any press - so no closure here
+    //Styles a Button or NavigationLink that already exists (ScoopButton) with any press - so no closure here
     func pressButton(_ effect: PressEffect, shadow: Elevation?, tint: Color, onPressChanged: ((Bool) -> Void)? = nil) -> some View {
         buttonStyle(PressButtonStyle(effect: effect, elevation: shadow, tint: tint, onPressChanged: onPressChanged))
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in }) //Allows long presses, fixes bug
