@@ -9,49 +9,27 @@ import SwiftUI
 
 extension View {
 
-    /// A Done button on the keyboard's own line, trailing edge: in on the blur pop a beat after the
-    /// focus, out in ~20ms with the tap that ended its job.
-    ///
-    /// The line is MEASURED, never inferred from the safe area — UIKit reports the keyboard's frame
-    /// before the keyboard moves, so the button is placed while it is still hidden and never animates
-    /// up from the screen's foot. That is also why this takes the screen's keyboard avoidance with it:
-    /// the foot the inset counts down from has to be the screen's own, so the system's push is refused
-    /// here (after the overlay — placed before it, a region that shrinks for the keyboard moves the
-    /// overlay's origin before the overlay's own ignore can undo it).
-    ///
-    /// A screen that still needs its content to move for the keyboard lifts it itself, on `.keyboard`:
-    ///
-    ///     content
-    ///         .offset(y: isFocused ? -Spacing.lg : 0)
-    ///         .animation(.keyboard, value: isFocused)
-    ///         .keyboardDoneButton(isFocused: $isFocused)
-    ///
-    /// - Parameters:
-    ///   - title: the button's word. "Done" unless a screen has a better one.
-    ///   - isFocused: the field's focus. Tapping resigns it; the button follows it in and out.
-    ///   - hide: how it leaves. `.vanish` by default — ~20ms, gone before the keyboard has visibly
-    ///     moved, which is right where Done and the keyboard leave on the same tap. A screen whose Done
-    ///     should read as a control being put away rather than snatched passes `.dismiss`.
-    ///   - onDone: anything the screen wants to do besides resign — committing a draft, closing a sheet.
+    /// `ridesKeyboard`: Done stands on the keyboard's own safe area instead of popping in on a line of its own. It comes
+    /// up from behind the keyboard as that rises and goes down with it, the way the Next arrow does on the McGill Email
+    /// sheet. For a field that arrives with its keyboard, as on a sheet: there is no settled keyboard to pop in over.
     func keyboardDoneButton(_ title: String = "Done",
                             isFocused: FocusState<Bool>.Binding,
                             hide: Animation = .vanish,
+                            ridesKeyboard: Bool = false,
                             onDone: (() -> Void)? = nil) -> some View {
-        modifier(KeyboardDoneButton(title: title, isFocused: isFocused, hide: hide, onDone: onDone))
+        modifier(KeyboardDoneButton(title: title, isFocused: isFocused, hide: hide, ridesKeyboard: ridesKeyboard, onDone: onDone))
     }
 }
 
 // MARK: - The accessory
 
-/// Everything the line costs: the keyboard's frame, this screen's foot, and the beat Done waits before
-/// it shows. Mirrors `EventZoomChoreo`'s keyboard accessory, which does the same arithmetic inside the
-/// event zoom's own plane — the two must not drift.
 private struct KeyboardDoneButton: ViewModifier {
 
     //Injected
     let title: String
     var isFocused: FocusState<Bool>.Binding
     let hide: Animation
+    let ridesKeyboard: Bool
     let onDone: (() -> Void)?
 
     //Local view state
@@ -72,30 +50,33 @@ private struct KeyboardDoneButton: ViewModifier {
     private static let keyboardClearance: CGFloat = Spacing.sm
 
     func body(content: Content) -> some View {
-        content
-            //Screen coordinates, which this full-screen view's global space matches. The SAME view the
-            //overlay hangs on, so the foot the inset is measured against is the foot its padding counts from
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen in
-                screenWidth = screen.width
-                screenBottom = screen.maxY
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                guard (note.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool) ?? true,
-                      let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                report(end)
-            }
-            .overlay(alignment: .bottomTrailing) { button }
-            //AFTER the overlay, never before and never inside it (measured: before the overlay the card
-            //still shifted its full 155.5pt, after it, nothing)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            .onChange(of: isFocused.wrappedValue) { _, focused in
-                if !focused { showsDone = false } //Out with the resign itself
-            }
-            .task(id: isFocused.wrappedValue) {
-                guard isFocused.wrappedValue else { return }
-                try? await Task.sleep(for: Self.lag)
-                if !Task.isCancelled { showsDone = true }
-            }
+        if ridesKeyboard {
+            //The keyboard's safe area is left standing on this branch, and it is what carries Done: SwiftUI moves the inset with the keyboard
+            content.safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) { ridingButton }
+        } else {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen in
+                    screenWidth = screen.width
+                    screenBottom = screen.maxY
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    guard (note.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool) ?? true,
+                          let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                    report(end)
+                }
+                .overlay(alignment: .bottomTrailing) { button }
+                //AFTER the overlay, never before and never inside it (measured: before the overlay the card
+                //still shifted its full 155.5pt, after it, nothing)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .onChange(of: isFocused.wrappedValue) { _, focused in
+                    if !focused { showsDone = false } //Out with the resign itself
+                }
+                .task(id: isFocused.wrappedValue) {
+                    guard isFocused.wrappedValue else { return }
+                    try? await Task.sleep(for: Self.lag)
+                    if !Task.isCancelled { showsDone = true }
+                }
+        }
     }
 }
 
@@ -121,7 +102,8 @@ private extension KeyboardDoneButton {
         keyboardTop = end.minY //Bare: the curve is the `.animation` below's to pick
     }
 
-    var button: some View {
+    //Done itself: the one black capsule, whichever way it is stood on the keyboard
+    var capsule: some View {
         ScoopButton(style: .tinted(.black, shadow: nil, glass: true), shape: Capsule()) { //Pure .black, NOT .blackFill: a design call (2026-09-18) — never "fix" it back to the token
             isFocused.wrappedValue = false
             onDone?()
@@ -131,12 +113,24 @@ private extension KeyboardDoneButton {
                 .padding(Spacing.sm)
                 .padding(.horizontal, Spacing.xxs)
         }
-        .blurPop(visible: showsDone, hide: hide) //In on the pop's spring; out on the caller's exit — `.vanish` unless a screen wants it slower
-        .padding(.trailing, Spacing.lg)
-        .padding(.bottom, inset)
-        //Nil while hidden is the important half: the first inset write lands during the lag, so Done takes
-        //its line bare and never animates up from the screen's foot. `.keyboard` while visible covers a
-        //keyboard that changes height mid-field (predictive bar, a language switch, emoji)
-        .animation(showsDone ? .keyboard : nil, value: inset)
+    }
+
+    var button: some View {
+        capsule
+            .blurPop(visible: showsDone, hide: hide) //In on the pop's spring; out on the caller's exit — `.vanish` unless a screen wants it slower
+            .padding(.trailing, Spacing.lg)
+            .padding(.bottom, inset)
+            //Nil while hidden is the important half: the first inset write lands during the lag, so Done takes
+            //its line bare and never animates up from the screen's foot. `.keyboard` while visible covers a
+            //keyboard that changes height mid-field (predictive bar, a language switch, emoji)
+            .animation(showsDone ? .keyboard : nil, value: inset)
+    }
+
+    //Riding: always there, the same clearance over the keyboard. It is behind the keyboard until the inset has carried it
+    //clear, so it needs no pop and no lag, and it goes down the way it came
+    var ridingButton: some View {
+        capsule
+            .padding(.trailing, Spacing.lg)
+            .padding(.bottom, Self.keyboardClearance)
     }
 }

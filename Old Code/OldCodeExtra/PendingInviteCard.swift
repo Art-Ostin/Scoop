@@ -23,13 +23,11 @@ struct InvitedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                onToggle()
-            } label: {
-                header
-            }
-            .subtleShrinkButton() //Not shrinkPress, whose raw DragGesture would claim the pager's pan
-            .instantPressDelivery()
+            header
+                .subtleShrinkPress {
+                    onToggle()
+                }
+                .instantPressDelivery()
             
             expandedDetail
                 .padding(.leading, Self.textColumn)

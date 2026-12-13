@@ -54,6 +54,7 @@ struct EditPrompt: View {
     //Injected
     @Bindable var vm: EditProfileViewModel
     let promptIndex: Int
+    let onDone: () -> Void //Back to the Edit Profile list: the container's own back tap
 
     //Local view state
     @State private var showEmptyAlert: Bool = false
@@ -70,15 +71,26 @@ struct EditPrompt: View {
         }
     }
     
+    //Prompts 1 and 2 can't be left empty
+    private var isInvalid: Bool {
+        (promptIndex == 0 || promptIndex == 1) && prompt.wrappedValue.response.isEmpty
+    }
+
+    //The keyboard's Done. Asked of the draft at the press, not of the back button's guard: that still holds the
+    //answer from a keystroke earlier, when the Return itself was in the text and an empty prompt did not read as empty
+    private func done() {
+        if isInvalid { showEmptyAlert = true } else { onDone() }
+    }
+
     var body: some View {
-        let check = (promptIndex == 0 || promptIndex == 1) && prompt.wrappedValue.response.isEmpty
-        
-        PromptGeneric(prompt: prompt, promptIndex: promptIndex)
-            .checkBeforePop(invalid: check, triggerAlert: $showEmptyAlert)
+        PromptGeneric(prompt: prompt, promptIndex: promptIndex, onDone: done)
+            .checkBeforePop(invalid: isInvalid, triggerAlert: $showEmptyAlert)
             .customAlertCard(
                 isPresented: $showEmptyAlert,
                 title: "Error",
-                message: "You Can't leave this prompt empty",
+                message: "You can't leave this prompt empty",
+                okTitle: "OK",
+                offset: -84,
                 onOK: {showEmptyAlert.toggle()}
             )
     }
@@ -88,12 +100,16 @@ struct PromptGeneric: View {
     //Injected
     @Binding var prompt: PromptResponse
     let promptIndex: Int
+    var onDone: (() -> Void)? = nil //What the keyboard's Done does in place of closing the keyboard
 
     //Local view state
     @FocusState var isFocused: Bool
     @State private var showPrompts = false
+    @State private var hasOpenedPicker = false //From then on a change of prompt is a pick, and blurs in: the first, random one cuts
     private let maxChars = 110
     private let promptTitle: [String] = ["Prompt 1", "Prompt 2", "Prompt 3"]
+
+    private static let pickedSwap = Animation.smooth(duration: 0.15) //Small delay so I see the edit.
 
     private var prompts: [String] {
         let p = Prompts.instance
@@ -115,37 +131,51 @@ struct PromptGeneric: View {
         .padding(.top, Spacing.lg)
         .padding(.horizontal, Spacing.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .fullScreenCover(isPresented: $showPrompts) {SelectPrompt(prompts: prompts, userPrompt: $prompt, promptIndex: promptIndex)}
+        .fullScreenCover(isPresented: $showPrompts) {
+            SelectPrompt(isPresented: $showPrompts, prompts: prompts, userPrompt: $prompt)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.appCanvas)
     }
 }
 
 extension PromptGeneric {
+
+    //ZStack + .animation(value:) are the stable ancestor the .id swap transitions inside: the old prompt blurs out as
+    //the new one blurs in, chevron and all. Only a pick animates: `hasOpenedPicker` is set as the picker opens, so the
+    //one write before it (the first, random prompt) cuts
     private var selector: some View {
-        HStack (spacing: Spacing.lg) {
-            Text(prompt.prompt)
+        ZStack(alignment: .leading) {
+            Text("\(Text(prompt.prompt))\(chevronGap)\(chevron)")
                 .font(.body(16))
                 .lineSpacing(8)
-
-            Image(systemName: "chevron.down")
-                .font(.body(16, .bold))
-                .offset(x: -4)
-                .foregroundStyle(.accent)
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(prompt.prompt)
+                .transition(.blurReplace)
         }
-        .frame(maxWidth: .infinity)
+        .animation(hasOpenedPicker ? Self.pickedSwap : nil, value: prompt.prompt)
         .contentShape(Rectangle())
-        .onTapGesture {showPrompts.toggle()}
+        .shrinkPress {
+            hasOpenedPicker = true
+            showPrompts.toggle()
+        }
+    }
+
+    private var chevron: Text {
+        Text(Image(systemName: "chevron.down"))
+            .font(.body(16, .bold))
+            .foregroundStyle(.accent)
+            //Geometry: a symbol on a line centres on SF's cap height, 1pt above the centre of ModernEra's line — which
+            //is where the HStack centred it
+            .baselineOffset(-1)
+    }
+
+    private var chevronGap: Text {
+        Text(verbatim: "\u{00A0}").kerning(Spacing.lg - 4 - 4.5)
     }
     
-//    @ViewBuilder
     private var textEditor: some View {
-        
-        PromptInput(text: $prompt.response, isFocused: $isFocused, isPrompt: true)
-        
-        
-        
+        PromptInput(text: $prompt.response, isFocused: $isFocused, isPrompt: true, onDone: onDone)
     }
 }
 
@@ -156,19 +186,15 @@ struct PromptInput: View {
     
     let isPrompt: Bool
     var isLookingFor: Bool = false
+    var onDone: (() -> Void)? = nil //What Return does in place of closing the keyboard
 
     //Local view state
     @State private var floorHeight: CGFloat = 0 //`floorLines` of this field's own type, measured — see `floorTwin`
 
-    //The growing field's floor. Measured rather than computed: a line's height is the font's, and
-    //`lineSpacing` only falls BETWEEN lines, so four lines is not four of anything you can multiply.
-    //Looking For stands at two: its box holds the first two lines and grows from the third
     private var floorLines: Int { isLookingFor ? 2 : 4 }
     private var floorProbe: String { Array(repeating: "x", count: floorLines).joined(separator: "\n") }
     private static let probeWidth: CGFloat = 100 //Geometry: room for the probe's one-letter lines, no more
-    //Geometry: where the text sits in the box — the placeholder and the growing field are both padded to it, so
-    //the two coincide by construction. Looking For centres its first line where the option rows above it centre
-    //their label: 16 in, and (56 − 17) / 2 down, a 17pt line centred in the 56pt row — 81pt at rest (19.5 + 42 + 19.5)
+
     private var textInset: (horizontal: CGFloat, vertical: CGFloat) {
         isLookingFor ? (horizontal: Spacing.md, vertical: 19.5) : (horizontal: 22, vertical: Spacing.lg)
     }
@@ -191,9 +217,9 @@ struct PromptInput: View {
                 .submitLabel(.done)
                 .onChange(of: text) { oldValue, newValue in
                     if newValue.contains(where: \.isNewline) {
-                        if newValue.filter({ !$0.isNewline }) == oldValue { //Return, reading Done: closes the keyboard
+                        if newValue.filter({ !$0.isNewline }) == oldValue { //Return, reading Done: closes the keyboard, or does what the screen asked
                             text = oldValue
-                            isFocused.wrappedValue = false
+                            if let onDone { onDone() } else { isFocused.wrappedValue = false } //Leaving, the keyboard stays up: the pop slides it out with the screen
                         } else {
                             text = String(newValue.withoutLineBreaks.prefix(maxChars)) //Pasted or dictated
                         }
@@ -243,17 +269,9 @@ struct PromptInput: View {
                 .textClipDisabled() //ModernEra's accents and descenders overhang its clip: see TextClipDisabler
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .frame(minHeight: floorHeight, alignment: .top) //The floor sits on the TEXT, so the insets below are clear of it
-                //NOT `.contentMargins(16)`: measured on an iPhone 17 Pro (2026-09-20) it is a no-op on a
-                //vertical TextField — the text lands flush in the corner. This padding IS the prompts'
-                //`contentMargins(16)`, restated: a TextEditor adds its own ~5pt lineFragmentPadding on top
-                //of that margin, so 22 here puts the two fields' text on the same line as each other.
-                //Looking For lines up with its option rows instead — see `textInset`
                 .padding(.horizontal, textInset.horizontal)
                 .padding(.vertical, textInset.vertical)
                 .background(alignment: .topLeading) { floorTwin }
-                //A vertical TextField is only as tall as its text — it does NOT fill the box the floor
-                //holds open, so without this the box takes taps on its first line alone. The TextEditor
-                //filled its frame and gave this away for free
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused.wrappedValue = true }
 
@@ -277,10 +295,6 @@ struct PromptInput: View {
 // MARK: - Unclipped text
 
 private extension View {
-    //ModernEra's accents (Å, É) and descenders (g, y, j) overhang its line box, and a vertical TextField clips its text
-    //view to exactly its lines, so they were cut flat on the first and last lines. This lets them draw into the padding.
-    //Put it straight on the TextField, before any frame or padding: it finds the text view by sitting exactly over it.
-    //Only on a field that grows with its text — a squeezed one scrolls its lines, and they would spill out
     func textClipDisabled() -> some View {
         background(TextClipDisabler())
     }
@@ -304,8 +318,7 @@ private struct TextClipDisabler: UIViewRepresentable {
         private func disableClip() {
             guard let window else { return }
             let frame = convert(bounds, to: window)
-            //Origin and width, each within a point: SwiftUI rounds the text view's frame to pixels, and a growing
-            //field's height trails the marker's by a pass
+
             func find(in view: UIView) -> UITextView? {
                 if let textView = view as? UITextView {
                     let own = textView.convert(textView.bounds, to: window)

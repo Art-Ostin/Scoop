@@ -24,6 +24,7 @@ enum EditProfileRoute: Hashable {
     case meetupPreferences
     case dreamDate //The meetup editor again, opened with its dream-date field already focused
     case lookingFor
+    case sex //Its own editor, not the option grid: the one with the "Type my Sex" sheet
 }
 
 
@@ -37,14 +38,14 @@ struct EditProfileContainer: View {
     //Local view state
     @State private var isEdit: Bool = false
     @State private var showSavingScreen: Bool = false
-    @State private var isDetailsOpen = false //If details open and is edit, need to shrink the dismiss button
     @State private var path: [EditProfileRoute] = [] //Non-empty (an edit screen is pushed) hides certain views
-    @State private var saveLabelWidth: CGFloat = 0 //Measured, so the lens knows how wide to grow
+    @State private var cancelLabelWidth: CGFloat = 0 //Measured, so the lens knows how wide to grow
     @State private var popGuard: (() -> Bool)? = nil //Set by a pushed screen that can refuse to be left
     @State private var photoEditor = PhotoEditorPresence.closed //A photo editor is up or landing; its drag is not the cover's
     @State private var isReorderingImage = false //A photo is lifted in the grid; its drag is not the cover's
-    @State private var isSaving = false //A write is in flight: no second tap, no X, no swipe until it lands or fails
+    @State private var isSaving = false //A write is in flight: no second tap, no Cancel, no swipe until it lands or fails
     @State private var showSaveError = false
+    @State private var showDiscardAlert = false //Cancel's question, asked here, over the screen it would close
     @State private var saveErrorMessage = ""
 
     var body: some View {
@@ -57,11 +58,14 @@ struct EditProfileContainer: View {
         }
         .overlay(alignment: .bottom) { editProfileButton }
         .overlay(alignment: .topLeading) { leadingAction }
-        .overlay(alignment: .topTrailing) { editProfileDismissButton }
-        .interactiveDismissDisabled(!path.isEmpty || photoEditor != .closed || isReorderingImage || isSaving) //Also gates the cover's swipe down: a save in flight or a photo in the air can't be swiped away
+        .overlay(alignment: .topTrailing) { trailingAction }
+        .interactiveDismissDisabled(!path.isEmpty || photoEditor != .closed || isReorderingImage || isSaving || showDiscardAlert) //Also gates the cover's swipe down: a save in flight, a photo in the air or an open question can't be swiped away
         .customLoadingScreen(isPresented: showSavingScreen, text: "Updating Profile")
         .customAlertCard(isPresented: $showSaveError, title: "Not Saved", message: saveErrorMessage,
                          onOK: { showSaveError = false }) //Raised in the cover: the root banner would sit behind it
+        .customAlertCard(isPresented: $showDiscardAlert, title: "Discard Changes?", message: "Your edits won't be saved.",
+                         cancelTitle: "Cancel", okTitle: "Discard",
+                         onOK: discardAndClose, onCancel: { showDiscardAlert = false }) //The card's buttons don't close it themselves
         .task { await vm.refreshImagesIfStale() } //Opened on photos loaded before the last save landed: reload the stored ones
     }
 }
@@ -110,7 +114,8 @@ extension EditProfileContainer {
 //Header Components
 extension EditProfileContainer {
 
-    //The leading slot belongs to the flow, not to either screen inside it: ONE lens that reads
+    //The leading slot belongs to the flow, not to either screen inside it: ONE lens for every way back. On the list
+    //it reads Cancel, and only once there is an edit to cancel; inside a field editor it is the back chevron
     @ViewBuilder
     private var leadingAction: some View {
         let isRoot = path.isEmpty
@@ -118,7 +123,7 @@ extension EditProfileContainer {
         let diameter = ButtonSize.large.size
 
         ScoopButton(style: .clearGlass, shape: Capsule()) {
-            if isRoot { saveProfile() } else if popGuard?() ?? true { path.removeLast() }
+            if isRoot { cancelEdits() } else { goBack() }
         } label: {
             //Both labels stay mounted: the hidden one keeps reporting its width, and a
             //`.transition` here would unmount it and take the measurement with it.
@@ -127,14 +132,13 @@ extension EditProfileContainer {
                     .font(.icon(14))
                     .opacity(isRoot ? 0 : 1)
 
-                Text(visible ? "Save" : "")
-                    .font(.body(15, .bold))
-                    .foregroundStyle(.accent)
+                Text(visible ? "Cancel" : "")
+                    .font(.body(15, .medium))
                     .fixedSize()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { saveLabelWidth = $0 } }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 0 { cancelLabelWidth = $0 } }
                     .opacity(isRoot ? 1 : 0)
             }
-            .frame(width: isRoot ? saveLabelWidth + Spacing.sm * 2 : diameter,
+            .frame(width: isRoot ? cancelLabelWidth + Spacing.sm * 2 : diameter,
                    height: isRoot ? ButtonSize.medium.size : diameter)
         }
         .animation(.expand, value: isRoot) //The morph
@@ -146,28 +150,57 @@ extension EditProfileContainer {
         .offset(y: isEdit ? 0 : 6) //Fixes bug and lines up with title
     }
 
-    private var editProfileDismissButton: some View {
-        let shrinkDismiss: Bool = !isEdit && isDetailsOpen
-        
-        return ScoopButton(style: .clearGlass, shape: Circle(), size: .large) {
-            dismiss() //Unsaved edits are offered a save by the presenter once the cover has closed
+    //The trailing slot is the way out that keeps what was done: Done while there is nothing to save, Save from the
+    //first edit on. One capsule, sized for the wider word, so the swap never resizes it
+    private var trailingAction: some View {
+        let hasEdits = vm.showSaveButton
+
+        return ScoopButton(style: .clearGlass, shape: Capsule()) {
+            if hasEdits { saveProfile() } else { dismiss() }
         } label: {
-            Image(systemName: "xmark")
-                .foregroundStyle(shrinkDismiss ? .white : .black)
+            ZStack {
+                Group { Text("Done"); Text("Save") }.hidden() //Both words hold the width
+                Text(hasEdits ? "Save" : "Done")
+                    .foregroundStyle(Color.textPrimary)
+                    .id(hasEdits)
+                    .transition(.blurReplace)
+            }
+            .font(.body(15, .bold))
+            .fixedSize()
+            .padding(.horizontal, Spacing.sm)
+            .frame(height: ButtonSize.medium.size)
         }
-        .offset(x: !isEdit ? -1 : 0, y: !isEdit ? -1 : 0)
-        .offset(x: shrinkDismiss ? -2 : 0) // Put it in top corner if shrink mode
-        .scaleEffect(shrinkDismiss ? 0.7 : !isEdit ? 0.7 :  1, anchor: .trailing)
-        .animation(.move, value: shrinkDismiss)
+        .animation(.transition, value: hasEdits) //Outside the `.id`, or the swap lands in one frame
         .opacity(path.isEmpty ? 1 : 0) //Hide the view when in an edit view
         .allowsHitTesting(path.isEmpty && !isSaving)
         .blurPop(visible: photoEditor != .open, anchor: .trailing) //Out of the photo editor's way; back as its photo collapses
         .padding(.trailing, Spacing.md)
+        .offset(y: isEdit ? 0 : 6) //Level with the leading lens and the title
     }
 }
 
 //Actions
 extension EditProfileContainer {
+
+    //Back to the list: the chevron's tap, and a pushed screen's own way out (the prompts' keyboard Done). The screen
+    //can refuse through `popGuard`. Nothing to pop is not an error: a second Done can land while the first pop runs
+    private func goBack() {
+        guard !path.isEmpty, popGuard?() ?? true else { return }
+        path.removeLast()
+    }
+
+    //Cancel asks before anything closes: the question sits over the edits it is about
+    private func cancelEdits() {
+        guard !isSaving else { return }
+        showDiscardAlert = true
+    }
+
+    //Discard: the answer is recorded first, so the presenter doesn't ask again once the cover has gone
+    private func discardAndClose() {
+        showDiscardAlert = false
+        vm.markDiscarded()
+        dismiss()
+    }
 
     //Handed to EditProfileView's toolbar: the loading screen and the cover's dismissal are
     //this container's state, so the write stays here and only the button moves to the bar.
@@ -205,7 +238,7 @@ extension EditProfileContainer {
     private func destination(for route: EditProfileRoute) -> some View {
         Group {
             switch route {
-            case .prompt(let index):     EditPrompt(vm: vm, promptIndex: index)
+            case .prompt(let index):     EditPrompt(vm: vm, promptIndex: index, onDone: goBack)
             case .interests:             EditInterests(vm: vm)
             case .textField(let field):  EditTextfield(vm: vm, field: field)
             case .option(let field):     EditOption(vm: vm, field: field)
@@ -218,6 +251,7 @@ extension EditProfileContainer {
             case .meetupPreferences:     EditIdealMeetup(vm: vm)
             case .dreamDate:             EditIdealMeetup(vm: vm, focusDreamDate: true)
             case .lookingFor:            EditLookingFor(vm: vm)
+            case .sex:                   EditSex(vm: vm)
             }
         }
         .navigationBarBackButtonHidden(true)

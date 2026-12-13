@@ -172,6 +172,11 @@ extension Animation {
     /// Position & offset settles — drag-release, programmatic scroll, layout shifts, list insert/remove. Physical, lightly sprung.
     static let move = Animation.spring(duration: 0.4, bounce: 0.08)
 
+    /// Something held, breathing — the lifted photo swelling a few percent and back for as long as it is in the hand.
+    /// The one role that repeats, and so the one that eases rather than springs: half a breath per run, reversed,
+    /// a full in-and-out every 1.2s. End it by writing the value home under another role (the drop's `.move`).
+    static let breathe = Animation.easeInOut(duration: 0.6).repeatForever(autoreverses: true)
+
     /// Content riding the system keyboard in or out — the card a focused field raises, anything that must read as one
     /// motion with the keyboard. The keyboard's own spring: read out of UIKit on iOS 26 (a CASpringAnimation of mass 1,
     /// stiffness 555.03, damping 47.12 — critically damped, response 0.2667s; the 0.3833s in its notification is Core

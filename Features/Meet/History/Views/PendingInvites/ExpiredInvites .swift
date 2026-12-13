@@ -30,23 +30,21 @@ extension ExpiredInvites {
 
     //The whole heading is the control, its chevron turning down as the section opens
     private var expiredHeader: some View {
-        Button {
-            withAnimation(.unfold) { showsExpired.toggle() } //Not .expand: six invites is a tall reveal
-        } label: {
-            HStack {
-                Text("Unanswered Invites")
-                    .font(.headline)              // SF Pro 17pt semibold
-                    .foregroundStyle(.secondary)
+        HStack {
+            Text("Unanswered Invites")
+                .font(.headline)              // SF Pro 17pt semibold
+                .foregroundStyle(.secondary)
 
-                Spacer()
+            Spacer()
 
-                HistoryChevron(isExpanded: showsExpired)
-                    .padding(.trailing, Spacing.md) //In the rows' chevron column: the card insets its rows by the same
-                    .accessibilityHidden(true) //The button's value says whether it is open
-            }
-            .expandHitArea(Spacing.sm) //One text line is a thin target, and the Spacer's gap carries no shape of its own
+            HistoryChevron(isExpanded: showsExpired)
+                .padding(.trailing, Spacing.md) //In the rows' chevron column: the card insets its rows by the same
+                .accessibilityHidden(true) //The button's value says whether it is open
         }
-        .subtleShrinkButton() //Not shrinkPress, whose raw DragGesture would claim the pager's pan
+        .expandHitArea(Spacing.sm) //One text line is a thin target, and the Spacer's gap carries no shape of its own
+        .subtleShrinkPress {
+            withAnimation(.unfold) { showsExpired.toggle() } //Not .expand: six invites is a tall reveal
+        }
         .instantPressDelivery()
         .accessibilityValue(showsExpired ? "Expanded" : "Collapsed")
     }

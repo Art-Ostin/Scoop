@@ -80,16 +80,14 @@ extension EventTypeTimePlace {
     }
     
     private var eventTitleAndInfo: some View {
-        Button(action: openInfo) {
-            HStack(alignment: .top, spacing: Spacing.sm) {
-                Text(invite.type.longTitle).font(.body(largeText ? 17 : 16, .bold))
-                Image(systemName: "info.circle")
-                    .foregroundStyle(Color.textTertiary)
-                    .font(.body(11, .medium))
-                    .offset(x: -8, y: -2) //Geometry: nudged in toward the title
-            }
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            Text(invite.type.longTitle).font(.body(largeText ? 17 : 16, .bold))
+            Image(systemName: "info.circle")
+                .foregroundStyle(Color.textTertiary)
+                .font(.body(11, .medium))
+                .offset(x: -8, y: -2) //Geometry: nudged in toward the title
         }
-        .growButton()
+        .growPress(action: openInfo)
     }
 }
 

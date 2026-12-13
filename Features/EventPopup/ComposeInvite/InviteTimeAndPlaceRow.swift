@@ -87,6 +87,7 @@ struct InvitePlaceRow: View {
                 }
                 DropDownButton(isOpen: false)
             }
+            .contentShape(Rectangle()) //the whole frame taps
             .shrinkPress { showMapView = true }
         }
         .frame(minHeight: rowHeight)

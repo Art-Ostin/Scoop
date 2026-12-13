@@ -134,7 +134,7 @@ Features/<Name>/
   `.present`/`.dismiss` (overlays, menus, cards
   in/out), `.move` (position settles: scroll, drag-release, layout shifts, list
   insert/remove), `.quick` (sub-`.toggle` micro-feedback: near-instant dims, per-tick
-  updates), `.vanish` (~20ms: a control leaving with the tap that ended its job — the note's Done; a fade, never a cut), `.handOff` (a flown copy dissolving over the identical view it just landed on), `.keyboard` (content riding the system keyboard in or out — the keyboard's own spring, measured; everything a focus moves leaves in ONE transaction on it, and it never bounces), `.followThroughRise`/`.followThroughSettle` (what a `.keyboard` ride carries landing a few points past its place and easing back — a pair driving one 0 → 1 → 0 value, the settle issued from the rise's completion), `.sprout`/`.tuck` (chrome springing out of the control that owns it and back in — the one pair that overshoots on purpose; drive a single progress with it and pose every piece from that value). Call sites read `.animation(.toggle, value:)` / `withAnimation(.move) { }`.
+  updates), `.vanish` (~20ms: a control leaving with the tap that ended its job — the note's Done; a fade, never a cut), `.handOff` (a flown copy dissolving over the identical view it just landed on), `.keyboard` (content riding the system keyboard in or out — the keyboard's own spring, measured; everything a focus moves leaves in ONE transaction on it, and it never bounces), `.followThroughRise`/`.followThroughSettle` (what a `.keyboard` ride carries landing a few points past its place and easing back — a pair driving one 0 → 1 → 0 value, the settle issued from the rise's completion), `.sprout`/`.tuck` (chrome springing out of the control that owns it and back in — the one pair that overshoots on purpose; drive a single progress with it and pose every piece from that value), `.breathe` (something held swelling and falling until it is let go — the lifted photo; the one role that repeats, ended by writing the value home under another role). Call sites read `.animation(.toggle, value:)` / `withAnimation(.move) { }`.
   Spring-first (`.smooth`/`.snappy`/`.bouncy`); a role is retuned once, here. A bare
   `withAnimation { }`, an inline `.easeInOut(0.2)`/`.spring(response:…)` at a call site, or
   `.spring(.snappy)`-style nesting is drift — use a role or add one. Press feedback stays in
@@ -171,7 +171,8 @@ Features/<Name>/
 - `CustomMenu` content/footer renders in a separate UIWindow: it must be its own `View` struct,
   or `@Environment(\.customMenuDismiss)` silently no-ops.
 - Photo grids reorder through `Shared/Modifiers/ReorderableGrid.swift`: `.reorderableGrid` on the grid and
-  `.reorderableCell` on each cell, with the ForEach keyed by the same ids. The lift is a UIKit long press on
+  `.reorderableCell` on each cell, with the ForEach keyed by the same ids. The lift is a UIKit recognizer
+  (`ReorderLiftRecognizer`: a still hold, or at once on a drag heading sideways; up or down first is the scroll's) on
   purpose — every SwiftUI LongPress/Drag pairing starves the List's pan or lets the cell's Button fire after the
   drop. A grid inside a List row puts `.reorderLiftLayer()` on the List, because the row clips the lifted photo.
 
@@ -188,7 +189,7 @@ The codebase is converging on this document (see git history on branch work from
 Remaining known debt: dead-code sweep, DI label unification (`s:` → `session:`), Firebase
 imports still inside `Features/` (`Events/EventsViewModel.swift`, `Onboarding/OnboardingViewModel.swift`,
 `Onboarding/Login/VerifyEmailViewModel.swift`,
-`Profile/EditProfile/Fields/EditInterests.swift` and `EditNationality.swift`, and the chat models
+`Profile/EditProfile/Fields/EditNationality.swift`, and the chat models
 `Messages/Chat/Models/ChatMessage.swift`, `ChatThread.swift`, `ChatState.swift` — the
 `@DocumentID`/`@ServerTimestamp` wrappers the listener echo decodes through), hardcoded colors/fonts sweep, error-handling
 sweep, first unit tests. When you fix an instance of debt in a file you're already touching,

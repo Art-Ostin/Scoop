@@ -126,29 +126,28 @@ extension GenericNationality {
         CustomScrollTab(height: 60) {
             LazyVGrid(columns: alphabetColumns, spacing: 18) {
                 ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), id: \.self) { char in
-                    Button {
-                        guard availableLetters.contains(String(char)) else {
-                            letterShakes[String(char), default: false].toggle() //No countries under it: shake instead of jumping
-                            return
-                        }
-                        brake.stop() //A fling still coasting would win over the jump
-                        withAnimation(.move) { scrollPosition = String(char) }
-                    } label: {
-                        Text(String(char))
-                            .font(.title(20, .semibold))
-                            .foregroundStyle(letterColor(String(char)))
-                            .overlay(alignment: .bottom) {
-                                if scrollPosition == String(char) {
-                                    Capsule()
-                                        .fill(Color.textAccent)
-                                        .frame(width: 16, height: 2)
-                                        .offset(y: 2)
-                                        .matchedGeometryEffect(id: "underline", in: alphabetUnderline)
-                                }
+                    Text(String(char))
+                        .font(.title(20, .semibold))
+                        .foregroundStyle(letterColor(String(char)))
+                        .overlay(alignment: .bottom) {
+                            if scrollPosition == String(char) {
+                                Capsule()
+                                    .fill(Color.textAccent)
+                                    .frame(width: 16, height: 2)
+                                    .offset(y: 2)
+                                    .matchedGeometryEffect(id: "underline", in: alphabetUnderline)
                             }
-                            .showShakeAnimation(bool: letterShakes[String(char), default: false])
-                            .sensoryFeedback(.warning, trigger: letterShakes[String(char), default: false])
-                    }
+                        }
+                        .showShakeAnimation(bool: letterShakes[String(char), default: false])
+                        .sensoryFeedback(.warning, trigger: letterShakes[String(char), default: false])
+                        .shrinkPress {
+                            guard availableLetters.contains(String(char)) else {
+                                letterShakes[String(char), default: false].toggle() //No countries under it: shake instead of jumping
+                                return
+                            }
+                            brake.stop() //A fling still coasting would win over the jump
+                            withAnimation(.move) { scrollPosition = String(char) }
+                        }
                 }
             }
             .padding(.vertical, 24)
@@ -225,7 +224,7 @@ private struct FlagItem: View {
                 )
                 .overlay(alignment: .topTrailing) {
                     CircleIcon(isSelected ? "minus" : "plus")
-                        .contentTransition(.symbolEffect(.replace.offUp))
+                        .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp))) //Apple's morph where the pair has one; otherwise the old symbol scales down as the new scales up
                         .offset(x: 3, y: -3)
                 }
                 .showShakeAnimation(bool: shake)
@@ -235,6 +234,7 @@ private struct FlagItem: View {
                 Text(country.name)
                     .font(.body(12, .medium))
                     .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity) //The column's full width. Hugging the name, this box could land a pixel narrower than the name and force an ellipsis
                     .hidden()
                 
                 if flashMax {
@@ -252,7 +252,7 @@ private struct FlagItem: View {
         }
         .offset(y: country.name.count > 15 ? 5 : 0)
         .animation(.transition, value: flashMax)
-        .onTapGesture {
+        .shrinkPress {
             withAnimation(.toggle) {
                 if countriesSelected.contains(country.flag) {
                     countriesSelected.removeAll { $0 == country.flag }

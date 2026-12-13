@@ -69,6 +69,11 @@ public enum FormatEvent {
     static func shortMonthDay(_ date: Date) -> String {
         date.formatted(.dateTime.month(.abbreviated).day())
     }
+
+    //A run of days, in the region's order, a month they share named once: "Jul 10 – 17", or "10–17 Jul"
+    static func dayRange(_ days: Range<Date>) -> String {
+        days.formatted(.interval.month(.abbreviated).day())
+    }
     
     //Format event Place
     static func placeName(_ place: EventLocation) -> String {

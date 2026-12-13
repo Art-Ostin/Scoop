@@ -137,7 +137,6 @@ struct TimeDoneButton: View {
                 .scaledToFit()
                 .scaleEffect(0.5)
         }
-        .shrinkButton()
         .padding(.bottom, TimePicker.height / 2 - Self.size / 2)
         .padding(.horizontal, isRespondMode ? 0 : SelectTimeView.columnInset)
         .offset(y: -32)

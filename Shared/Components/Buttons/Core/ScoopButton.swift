@@ -121,7 +121,7 @@ extension View {
     }
 
     // The resting shadow a ScoopButton's glass path wears on pre-26 and `scoopGlassSurface` does not:
-    // the fallback press is `growButton`, whose shadow defaults to Elevation.glass, and it is the
+    // the fallback press is `pressButton(.grow)` with Elevation.glass, and it is the
     // ButtonStyle that carries it — so a Button-less copy of a glass button loses it. Only for a copy
     // that has to match one pixel for pixel (the event zoom's flying band chrome). On 26 the lens draws
     // its own shadow and this is nothing.
@@ -232,7 +232,7 @@ private struct GlassFallbackPress: ViewModifier {
         if #available(iOS 26.0, *) {
             content
         } else {
-            content.growButton(tint: .black)
+            content.pressButton(.grow, shadow: .glass, tint: .black)
         }
     }
 }

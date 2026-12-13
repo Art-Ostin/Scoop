@@ -69,27 +69,25 @@ extension MapSearchView {
     }
 
     private func mapAppRow(icon: ImageResource, title: String) -> some View {
-        Button {
+        HStack(spacing: Spacing.sm) {
+            Image(icon)
+                .scaleEffect(title == "Google Maps" ? 1.1 : 1.2)
+                .frame(width: 35, height: 35) //Geometry: matches MapCategoryIcon's 35pt circle
+            Text(title)
+                .font(.body(16, .bold))
+            Spacer()
+        }
+        .padding(Spacing.md)
+        .padding(.vertical, -6) //Geometry: pulls .md to a 10pt vertical inset — 55pt row around the 35pt icon
+        .foregroundStyle(Color.textPrimary)
+        .contentShape(Rectangle())
+        .shrinkPress {
             if title == "Google Maps" {
                 MapsRouter.openGoogleMaps()
             } else {
                 MapsRouter.openAppleMaps()
             }
-        } label: {
-            HStack(spacing: Spacing.sm) {
-                Image(icon)
-                    .scaleEffect(title == "Google Maps" ? 1.1 : 1.2)
-                    .frame(width: 35, height: 35) //Geometry: matches MapCategoryIcon's 35pt circle
-                Text(title)
-                    .font(.body(16, .bold))
-                Spacer()
-            }
-            .padding(Spacing.md)
-            .padding(.vertical, -6) //Geometry: pulls .md to a 10pt vertical inset — 55pt row around the 35pt icon
-            .foregroundStyle(Color.textPrimary)
-            .contentShape(Rectangle())
         }
-        .shrinkButton()
     }
 
     private var divider: some View {

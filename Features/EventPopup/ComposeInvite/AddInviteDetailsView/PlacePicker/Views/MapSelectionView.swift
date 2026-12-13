@@ -75,6 +75,7 @@ extension MapSelectionView {
             .frame(maxWidth: .infinity)
             .frame(height: 48)
             .background(Color.textAccent, in: .rect(cornerRadius: CornerRadius.xl))
+            .contentShape(Rectangle()) //the whole frame taps
             .shrinkPress {
                 selectedLocation(mapItem)
             }

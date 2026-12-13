@@ -38,8 +38,14 @@ struct InterestsView: View {
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: Spacing.md + 2, leading: Spacing.lg,
                                       bottom: Spacing.lg, trailing: Spacing.lg))
+        } header: {
+            //An empty header: the extra gap above Interests alone — section spacing would split half above, half below
+            Color.clear
+                .frame(height: Spacing.xxs)
+                .listRowInsets(EdgeInsets())
+                .accessibilityHidden(true)
         }
-        .listSectionSpacing(Spacing.lg)
+        .listSectionSpacing(0) //18pt less above than the List's xl — a section spends half its spacing on each side, so Preferences gives the 18 back below
     }
 }
 

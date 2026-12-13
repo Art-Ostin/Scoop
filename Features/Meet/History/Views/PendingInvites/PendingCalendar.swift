@@ -261,24 +261,22 @@ extension PendingCalendar {
     private func overflowChip(_ day: Date, hidden: Int) -> some View {
         let isOpen = openDays.contains(day)
 
-        return Button { toggleOverflow(day) } label: {
-            Group {
-                if isOpen {
-                    Image(systemName: "chevron.up")
-                        .font(.icon(13, .semibold))
-                } else {
-                    Text("+\(hidden)")
-                        .font(.body(14, .bold))
-                }
+        return Group {
+            if isOpen {
+                Image(systemName: "chevron.up")
+                    .font(.icon(13, .semibold))
+            } else {
+                Text("+\(hidden)")
+                    .font(.body(14, .bold))
             }
-            .foregroundStyle(Color.textSecondary)
-            .frame(width: Self.faceSize, height: Self.faceSize)
-            .padding(Self.glassRing)
-            .glassEffectIfAvailable(shape: Circle())
-            .clipShape(Circle()) //Clips the glass's own cast shadow — the no-shadow floor, matching the lenses
-            .contentShape(Circle())
         }
-        .shrinkButton() //Not shrinkPress, whose raw DragGesture would claim the pager's pan
+        .foregroundStyle(Color.textSecondary)
+        .frame(width: Self.faceSize, height: Self.faceSize)
+        .padding(Self.glassRing)
+        .glassEffectIfAvailable(shape: Circle())
+        .clipShape(Circle()) //Clips the glass's own cast shadow — the no-shadow floor, matching the lenses
+        .contentShape(Circle())
+        .shrinkPress { toggleOverflow(day) }
         .instantPressDelivery()
         .accessibilityLabel(isOpen ? "Show fewer" : "\(hidden) more invites")
     }
@@ -318,18 +316,16 @@ extension PendingCalendar {
         var body: some View {
             let name = face.invite.profile.name
 
-            Button {
-                onOpen() //First, in the same tap: the card's first body is built from the posed draft
-                selectedLensID = lensID
-            } label: {
-                LensFace(face: face, tint: isMeeting ? .accent : nil)
-            }
-            .shrinkButton() //Not shrinkPress, whose raw DragGesture would claim the pager's pan
-            .instantPressDelivery()
-            .accessibilityLabel(isMeeting ? "Meeting \(name)" : face.isFirst ? name : "\(name) — alternative day")
-            .eventZoom(isPresented: isPresented) {
-                card(face.invite) //Built inside the card, so photos that load while it is up still reach it
-            }
+            LensFace(face: face, tint: isMeeting ? .accent : nil)
+                .shrinkPress {
+                    onOpen() //First, in the same tap: the card's first body is built from the posed draft
+                    selectedLensID = lensID
+                }
+                .instantPressDelivery()
+                .accessibilityLabel(isMeeting ? "Meeting \(name)" : face.isFirst ? name : "\(name) — alternative day")
+                .eventZoom(isPresented: isPresented) {
+                    card(face.invite) //Built inside the card, so photos that load while it is up still reach it
+                }
         }
     }
 

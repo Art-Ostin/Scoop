@@ -8,9 +8,7 @@ import Foundation
 import SwiftUI
 
 struct EnterEmailView: View {
-    
     @Environment(\.dismiss) private var dismiss
-    
     
     //Injected
     @State var vm: VerifyEmailViewModel
@@ -71,26 +69,19 @@ extension EnterEmailView {
     
     
     private var dismissButton: some View {
-        Button {
-            dismissKeyboard()
-            dismiss()
-        } label: {
-            Image(systemName: "xmark")
-                .font(.body(12, .bold))
-                .foregroundStyle(Color.textTertiary.opacity(0.5))
-                .frame(width: 30, height: 30)
-                .background(Color(red: 0.95, green: 0.94, blue: 0.95), in: Circle())
-                .padding()
-                .scaleEffect(0.9)
-                .padding(.top, 12)
-        }
-        .growButton()
+        Image(systemName: "xmark")
+            .font(.body(12, .bold))
+            .foregroundStyle(Color.textTertiary.opacity(0.5))
+            .frame(width: 30, height: 30)
+            .background(Color(red: 0.95, green: 0.94, blue: 0.95), in: Circle())
+            .padding()
+            .scaleEffect(0.9)
+            .padding(.top, 12)
+            .growPress {
+                dismissKeyboard()
+                dismiss()
+            }
     }
-    
-    
-    
-    
-    
     
     private var enterEmailSection: some View {
         let fieldHeight: CGFloat = 48

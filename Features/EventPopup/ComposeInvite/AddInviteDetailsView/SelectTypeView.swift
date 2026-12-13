@@ -60,6 +60,7 @@ extension SelectTypeView {
         .padding(.bottom, (openTypes.contains(type) && type != .custom) ? 0 : size.rowInset)
         .padding(.horizontal, Spacing.lg)
         .padding(.top, type == Event.EventType.allCases.first ? Spacing.hairline : 0) //extra padding for the first one
+        .contentShape(Rectangle()) //the whole frame taps
         .shrinkPress {selectType(eventType: type) }
     }
     
@@ -80,16 +81,14 @@ extension SelectTypeView {
     }
             
     private func infoButton(_ type: Event.EventType) -> some View {
-        Button {
-            withAnimation(.expand) {
-                toggleTypeInfo(type)
+        SmallInfoIcon(size: size.infoIconSize, colour: Color.black.opacity(0.3))
+            .padding(.top, size.rowInset)
+            .contentShape(Rectangle())
+            .shrinkPress {
+                withAnimation(.expand) {
+                    toggleTypeInfo(type)
+                }
             }
-        } label: {
-            SmallInfoIcon(size: size.infoIconSize, colour: Color.black.opacity(0.3))
-                .padding(.top, size.rowInset)
-                .contentShape(Rectangle())
-        }
-        .shrinkButton()
     }
 
     private func typeInfo(_ type: Event.EventType) -> some View {

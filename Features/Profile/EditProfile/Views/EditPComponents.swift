@@ -9,7 +9,6 @@ import SwiftUI
 
 //The Overlay button to toggle between editing the profile and viewing the profile
 struct ViewAndEditProfileToggle: View {
-
     @Binding var isEdit: Bool
 
     private let textShift: CGFloat = 7.5
@@ -49,58 +48,69 @@ struct ListItem<Value: Hashable>: View {
     
     let title: String
     
-    @State private var subHeadingLineCount = 0
-    var subHeadingWraps: Bool { hasSubHeading && subHeadingLineCount >= 2 }
     var subHeading: String? = nil
     
     var response: [String]
         
     let value: Value
+    var wraps = false //Too long for one line: steps down to the small italic and wraps onto two (Media)
     var showsDivider = true //Off for the last row in a section
-    
+    var vices: VicesRow? = nil //Vices: the four icons stand in for the answer text
+
     var isEmpty: Bool { response.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
     
     //Every year picked reads as "All" — a set, since picks append in tap order
     var writeAll: Bool { Set(response) == Set(OptionField.year.options) }
     
     var hasSubHeading: Bool { subHeading?.isEmpty == false }
-    
+
+    var answer: String { isEmpty ? "Add" : (writeAll ? "All" : response.joined(separator: ", ")) }
+
     var body: some View {
         NavigationLink(value: value) {
             HStack {
                 Text(title)
-                    .font(.body(.bold))
+                    .font(.body(.medium))
                     .foregroundStyle(Color.textPrimary)
-                
+
                 Spacer(minLength: 16)
-                
-                VStack(alignment: .trailing, spacing: subHeadingLineCount == 2 ? 0 : 2) {
-                    Text(isEmpty ? "Add" : (writeAll ? "All" : response.joined(separator: ", ")))
+
+                if let vices {
+                    vices
+                        .frame(height: 0) //Like the text answer, never sets the row's height
+                } else {
+                    VStack(alignment: .trailing, spacing: Spacing.hairline) {
+                        ViewThatFits(in: .horizontal) { //The first that fits the width; the last one regardless
+                            Text(answer)
+                                .font(.body(15))
+                                .lineLimit(1) //One line, then "…"
+
+                            if wraps {
+                                Text(answer)
+                                    .font(.body(13, .regularItalic))
+                                    .lineLimit(2) //Two lines, then "…"
+                            }
+                        }
                         .foregroundStyle(isEmpty ? Color.textPlaceholder : Color.textTertiary)
-                        .font(.body(15))
                         .multilineTextAlignment(.trailing)
-                        .lineLimit(1)
-                    
-                    if hasSubHeading, let subHeading {
-                        Text(subHeading)
-                            .font(.body(12, .regularItalic))
-                            .foregroundStyle(Color.textTertiary)
-                            .lineLimit(2)
-                            
-                            //To check if the subheading is two lines, if it is apply an offset
-                            .onGeometryChange(for: Int.self) { //Rendered height ÷ one line = lines drawn
-                                Int(($0.size.height / UIFont.body(12, .regularItalic).lineHeight).rounded())
-                            } action: { subHeadingLineCount = $0 }
+
+                        if hasSubHeading, let subHeading {
+                            Text(subHeading)
+                                .font(.body(12, .regularItalic))
+                                .foregroundStyle(Color.textTertiary)
+                                .lineLimit(1) //One line, then "…"
+                        }
                     }
+                    .fixedSize(horizontal: false, vertical: true) //Lays out at its natural height…
+                    .frame(height: 0)
                 }
-                .fixedSize(horizontal: false, vertical: true) //Lays out at its natural height…
-                .frame(height: 0)
-                .offset(y: subHeadingWraps ? -3 : 0) //A two-line pair sits a touch low, optically centred on the title
             }
         }
         .editProfileRow(showsDivider: showsDivider)
     }
 }
+
+
 
 extension View {
 

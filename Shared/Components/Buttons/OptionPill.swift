@@ -10,22 +10,21 @@ import SwiftUI
 /// A selectable capsule pill. The caller owns the selection state and resolves
 /// `isSelected`, so one pill serves every option list (String, String?, enum…).
 struct OptionPill: View {
-
+    
     let title: String
     var width: CGFloat = 148 //Geometry: default pill width
     let isSelected: Bool
     let onTap: () -> Void
-
+    
     var body: some View {
-        Button(action: onTap) {
-            Text(title)
-                .font(.body(16, .bold))
-                .foregroundStyle(isSelected ? Color.white : Color.textPrimary)
-                .frame(width: width, height: 44) //Geometry: pill height / min tap target
-                .background(isSelected ? Color.accent : Color.fillGray, in: Capsule())
-        }
-        .selectButton() //no dim: the accent lands at full strength on release
-        .buttonStyle(.plain)
+        Text(title)
+            .font(.body(16, .bold))
+            .foregroundStyle(isSelected ? Color.white : Color.textPrimary)
+            .frame(width: width, height: 44) //Geometry: pill height / min tap target
+            .background(isSelected ? Color.blackFill : Color.fillGray, in: Capsule())
+            .shrinkPress {
+                onTap()
+            }
     }
 }
 
@@ -35,26 +34,25 @@ struct OptionPill: View {
 
 /// The "custom sex" pill: a stroked, non-selecting capsule that opens the editor.
 struct SexOptionPill: View {
-
-    @Binding var gender: String
+    
+    let gender: String
     @Binding var editText: Bool
-
+    
     var body: some View {
-        Button { editText = true } label: {
-            Text(gender)
-                .font(.body(16, .bold))
-                .padding(.horizontal, Spacing.lg)
-                .frame(width: 148, height: 44) //Geometry: matches OptionPill footprint
-                .capsuleStroke(lineWidth: 2, color: .accent)
-                .overlay(alignment: .topTrailing) {
-                    Image("EditButton")
-                        .scaleEffect(0.7)
-                        .frame(width: 20, height: 20)
-                        .background(Color.appCanvas)
-                        .offset(x: 4, y: -4) //Geometry: nudge edit badge onto the corner
-                }
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
+        Text(gender)
+            .font(.body(16, .bold))
+            .padding(.horizontal, Spacing.lg)
+            .frame(width: 148, height: 44) //Geometry: matches OptionPill footprint
+            .capsuleStroke(lineWidth: 2, color: .accent)
+            .overlay(alignment: .topTrailing) {
+                Image("EditButton")
+                    .scaleEffect(0.7)
+                    .frame(width: 20, height: 20)
+                    .background(Color.appCanvas)
+                    .offset(x: 4, y: -4) //Geometry: nudge edit badge onto the corner
+            }
+            .shrinkPress {
+                editText = true
+            }
     }
 }

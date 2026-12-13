@@ -126,6 +126,7 @@ extension InviteHistoryContainer {
                 .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 0)
                 .shadow(color: .black.opacity(0.15), radius: 10, x: 0, y: 0)
         }
+        .contentShape(Rectangle()) //the whole frame taps
         .shrinkPress { }
     }
 

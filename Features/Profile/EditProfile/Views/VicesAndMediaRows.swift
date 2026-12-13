@@ -1,79 +1,128 @@
 //
-//  VicesRow.swift
-//  Scoop Test
+//  VicesAndMediaRows.swift
+//  Scoop
 //
 //  Created by Art Ostin on 13/08/2026.
 //
 
 import SwiftUI
 
-enum ViceStatus { case yes, no, occasionally }
+//The raw values are the answers as the Vices editor stores them
+enum ViceStatus: String {
+    case yes = "Yes", no = "No", occasionally = "Occasionally"
+}
 
+//The four vice icons, each wearing its answer as a mark in its bottom-trailing corner
 struct VicesRow: View {
-    let drinking: ViceStatus
-    let smoking: ViceStatus
-    let marijuana: ViceStatus
-    let drugs: ViceStatus
 
-    private var items: [(icon: String, status: ViceStatus)] {
-        [("ScoopDrinkIcon", drinking), ("ScoopCigaretteIcon", smoking),
-         ("ScoopWeedIcon", marijuana), ("ScoopDrugIcon", drugs)]
+    //Injected
+    let drinking: ViceStatus?
+    let smoking: ViceStatus?
+    let marijuana: ViceStatus?
+    let drugs: ViceStatus?
+
+    private var items: [(name: String, icon: String, status: ViceStatus?)] {
+        [("Drinking", "ScoopDrinkIcon", drinking), ("Smoking", "ScoopCigaretteIcon", smoking),
+         ("Marijuana", "ScoopWeedIcon", marijuana), ("Drugs", "ScoopDrugIcon", drugs)]
     }
-    
+
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: Spacing.sm) {
             ForEach(items, id: \.icon) { item in
                 ViceItem(icon: item.icon, status: item.status)
-                    .frame(maxWidth: .infinity) //Equal columns, so each glyph stays centred on its own icon
+                    .accessibilityLabel("\(item.name): \(item.status?.rawValue ?? "No answer")")
             }
         }
     }
 }
 
 struct ViceItem: View {
+
+    //Injected
     let icon: String
-    let status: ViceStatus
-    
-    var iconSize: CGFloat = 20
-    var glyphHeight: CGFloat = 7 //The tallest glyph's natural height, so the two rows stay pinned
+    let status: ViceStatus?
 
-    var body: some View {
-        VStack(spacing: Spacing.xs) {
-            //Fixed boxes for both rows, so the
-            //four items align regardless of glyph or icon proportions
-            Rectangle()
-                .fill(Color.clear)
-                .frame(width: iconSize, height: glyphHeight)
-                .overlay {glyph}
+    //Local view state
+    private let iconSize: CGFloat = 18
+    private let boxSize: CGFloat = 25 //The icon plus the mark's overhang past its corner
 
-            Rectangle()
-                .fill(Color.clear)
-                .frame(width: iconSize, height: iconSize)
-                .overlay {
-                    Image(icon)
-                        .resizable()
-                        .scaledToFit()
-                    
-                }
+    //A yes or an occasionally reads a step under the mark; a no, or no answer yet, steps right back
+    private var iconColor: Color {
+        switch status {
+        case .yes, .occasionally: .textSecondary
+        case .no, nil: .textPlaceholder.opacity(0.75) //A tad under the lightest text token
         }
-        .foregroundStyle(Color.textPrimary)
     }
 
-    @ViewBuilder
-    private var glyph: some View {
-        switch status {
-        case .yes: Image("TickSVG").scaleEffect(1.4)
-        case .occasionally: Image("Tilde").scaleEffect(1.2)
-        case .no: Image(systemName: "xmark").font(.icon(12, .semibold))
+    var body: some View {
+        Image(icon)
+            .resizable()
+            .scaledToFit()
+            .frame(width: iconSize, height: iconSize)
+            .foregroundStyle(iconColor)
+            .padding(2.5) //Geometry: seats the icon in the box the mark is measured in
+            .frame(width: boxSize, height: boxSize, alignment: .topLeading)
+            .mask { cutOut }
+            .overlay {
+                if let status {
+                    ViceMark(status: status)
+                        .stroke(Color.textPrimary, style: ViceMark.stroke(ViceMark.lineWidth))
+                }
+            }
+    }
+
+    //Everything but a band around the mark, so the icon stops short of it instead of running underneath
+    private var cutOut: some View {
+        ZStack {
+            Rectangle()
+            if let status {
+                ViceMark(status: status)
+                    .stroke(style: ViceMark.stroke(ViceMark.lineWidth + 2 * ViceMark.gap))
+                    .blendMode(.destinationOut)
+            }
         }
+        .compositingGroup()
     }
 }
 
+//The tick, squiggle or cross, drawn about a centre 5pt in from the box's bottom-trailing corner
+struct ViceMark: Shape {
+    let status: ViceStatus
 
+    static let lineWidth: CGFloat = 1.3 //The line the icons themselves are drawn in
+    static let gap: CGFloat = 1.1 //The clear band the mark cuts out of the icon on each side
+
+    static func stroke(_ width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        switch status {
+        case .yes:
+            path.move(to: CGPoint(x: -3.3, y: 0.2))
+            path.addLine(to: CGPoint(x: -1.1, y: 2.6))
+            path.addLine(to: CGPoint(x: 3.3, y: -2.8))
+        case .occasionally:
+            path.move(to: CGPoint(x: -3.8, y: 0.7))
+            path.addCurve(to: .zero, control1: CGPoint(x: -2.8, y: -1.8), control2: CGPoint(x: -1, y: -1.8))
+            path.addCurve(to: CGPoint(x: 3.8, y: -0.7), control1: CGPoint(x: 1, y: 1.8), control2: CGPoint(x: 2.8, y: 1.8))
+        case .no:
+            path.move(to: CGPoint(x: -2.6, y: -2.6))
+            path.addLine(to: CGPoint(x: 2.6, y: 2.6))
+            path.move(to: CGPoint(x: 2.6, y: -2.6))
+            path.addLine(to: CGPoint(x: -2.6, y: 2.6))
+        }
+        return path.offsetBy(dx: rect.maxX - 5, dy: rect.maxY - 5)
+    }
+}
 
 #Preview {
-    VicesRow(drinking: .yes, smoking: .yes, marijuana: .occasionally, drugs: .no)
-        .padding(.horizontal, Spacing.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.appCanvas)
+    VStack(spacing: Spacing.lg) {
+        VicesRow(drinking: .yes, smoking: .no, marijuana: .occasionally, drugs: .no)
+        VicesRow(drinking: .occasionally, smoking: .yes, marijuana: .no, drugs: .yes)
+        VicesRow(drinking: .no, smoking: .occasionally, marijuana: .yes, drugs: nil)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Color.appCanvas)
 }

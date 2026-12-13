@@ -73,6 +73,13 @@ extension View {
         .padding(-inset)
     }
 
+    //The same with a reach of its own on each edge, for a control that should claim far more room on one side
+    func expandHitArea(_ insets: EdgeInsets) -> some View {
+        padding(insets)
+        .contentShape(.interaction, Rectangle())
+        .padding(EdgeInsets(top: -insets.top, leading: -insets.leading, bottom: -insets.bottom, trailing: -insets.trailing))
+    }
+
     //Clamps content to its measured height (open) or 0 (shut), never removing it; callers animate the flag
     func drawer(isOpen: Bool) -> some View {
         modifier(Drawer(isOpen: isOpen))

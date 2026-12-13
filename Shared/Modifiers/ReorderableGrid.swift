@@ -7,13 +7,15 @@
 
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
-//Hold a photo to lift it, drag it over the others, let go to drop it in. Everything a reorder does lives in this file:
+//Hold a photo to lift it, or just drag it sideways; drag it over the others, let go to drop it in. In the hand it
+//breathes. Everything a reorder does lives in this file:
 //  .reorderableGrid(order) { from, to in } preview: { id, slot in }   on the grid: the lift, the drag, the haptics, the drop
 //  .reorderableCell(id, canLift:)                                      on each cell: its rest frame, its hole, its slide
 //  .reorderLiftLayer(isReordering:)                                    on the List around a grid whose row clips it
 //  ReorderSlotReader(slot:) { slot in }                                inside a cell whose look depends on its slot
-//The lift is a UIKit long press on purpose: every SwiftUI LongPress/Drag pairing either starves the List's scroll from
+//The lift is a UIKit recognizer on purpose: every SwiftUI LongPress/Drag pairing either starves the List's scroll from
 //touch-down or lets the cell's own Button fire after the drop (measured on iOS 26 and 27).
 
 // MARK: - Call sites
@@ -77,14 +79,17 @@ extension EnvironmentValues {
 // MARK: - Tuning
 
 private enum ReorderStyle {
-    static let liftDelay: TimeInterval = 0.15 //Held this long, still, a photo lifts; a finger that moves first is scrolling. The floor: much below this, a slow tap lifts instead of opening the editor
-    static let liftScale: CGFloat = 1.05 //The photo in the hand rides a touch larger than its slot
-    static let slop: CGFloat = 10 //Geometry: UIKit's own long-press allowable movement
+    static let liftDelay: TimeInterval = 0.15 //Held this long, still, a photo lifts. The floor: much below this, a slow tap lifts instead of opening the editor
+    static let liftScale: CGFloat = 1.04 //The photo in the hand rides a touch larger than its slot: the bottom of its breath
+    static let breath: CGFloat = 1.07 / liftScale //…and each breath swells it to 107% of its slot and back
+    static let slop: CGFloat = 10 //Geometry: UIKit's own long-press allowable movement, and its scroll pan's threshold: a finger past it before the lift is scrolling
+    static let sideways: CGFloat = 6 //Geometry: this far across, and further across than up or down, is a drag no scroll wants: it lifts at once. Inside `slop` even on a diagonal (6√2), so the lift is decided before a pan could begin
     static let hysteresis: CGFloat = 8 //Geometry: a new slot must be this much nearer before the cells move, so a boundary never flickers
     static let pullLimit: CGFloat = 16 //Geometry: the furthest the photo gives past the grid's edge
     static let rubberBand: CGFloat = 0.55 //UIScrollView's own rubber-band coefficient
 
-    //How far a cell's own press has shrunk it when the lift fires: its spring evaluated at the lift delay, not an animation
+    //How far a cell's own press has shrunk it when the lift fires: its spring evaluated at the lift delay, not an animation.
+    //A sideways lift fires sooner, a hair shallower than this (under 2pt a side), and the rise swallows the difference
     static func liftPose(depth: CGFloat, response: TimeInterval?) -> CGFloat {
         guard let response else { return depth }
         return Spring(response: response, dampingRatio: 1)
@@ -120,6 +125,7 @@ private enum ReorderStyle {
     private(set) var copySize: CGSize = .zero
     private(set) var copyCenter: CGPoint = .zero //Grid space
     private(set) var copyScale: CGFloat = 1
+    private(set) var copyBreath: CGFloat = 1 //A second scale on top: swells and falls for as long as the photo is held
     private(set) var copyLift: Double = 0 //Shadow strength: in with the lift, out with the settle
     private(set) var copyOpacity: Double = 0
 
@@ -167,6 +173,7 @@ private enum ReorderStyle {
         return id == lifted ? target : previewSlot(of: at)
     }
 
+    //`point` is the finger now, which a sideways lift has already carried a few points from where it came down
     func lift(_ id: AnyHashable, at point: CGPoint, order ids: [AnyHashable], slots: [CGRect], gridOrigin: CGPoint,
               copy: @escaping (Int) -> AnyView) -> Bool {
         guard phase == .idle, let home = ids.firstIndex(of: id), slots.count == ids.count else { return false }
@@ -194,6 +201,10 @@ private enum ReorderStyle {
             copyScale = ReorderStyle.liftScale
             copyLift = 1
         }
+        //…and breathes there until it is let go: its own scale, so the rise and the breath each keep their own clock
+        if !UIAccessibility.isReduceMotionEnabled {
+            withAnimation(.breathe) { copyBreath = ReorderStyle.breath }
+        }
         return true
     }
 
@@ -215,6 +226,7 @@ private enum ReorderStyle {
         phase = .settling
         copyCenter = CGPoint(x: slots[target].midX, y: slots[target].midY)
         copyScale = 1
+        copyBreath = 1 //Written under the drop's `.move`, which is what ends the repeat
         copyLift = 0
     }
 
@@ -242,6 +254,7 @@ private enum ReorderStyle {
             copyOpacity = 0
             copyLift = 0
             copyScale = restScale
+            copyBreath = 1
         }
     }
 
@@ -320,7 +333,7 @@ private struct ReorderableGrid<ID: Hashable, Preview: View>: ViewModifier {
             .coordinateSpace(.named(session.space))
             .gesture(ReorderLiftGesture(space: session.space,
                                         canLift: { canLift(at: $0) },
-                                        onLift: { lift(at: $0, gridOrigin: $1) },
+                                        onLift: { lift(from: $0, at: $1, gridOrigin: $2) },
                                         onMove: { session.track($0) },
                                         onDrop: { drop(cancelled: $0) }))
             .environment(session)
@@ -348,8 +361,9 @@ extension ReorderableGrid {
         order.lazy.map { AnyHashable($0) }.first { session.frames[$0]?.contains(point) ?? false }
     }
 
-    private func lift(at point: CGPoint, gridOrigin: CGPoint) -> Bool {
-        guard canLift(at: point), let id = item(at: point) else { return false }
+    //The photo is the one the finger came down on; it leaves its slot from under where the finger is now
+    private func lift(from down: CGPoint, at point: CGPoint, gridOrigin: CGPoint) -> Bool {
+        guard canLift(at: down), let id = item(at: down) else { return false }
         let ids = order.map { AnyHashable($0) }
         let slots = ids.compactMap { session.frames[$0] }
         guard let home = ids.firstIndex(of: id) else { return false }
@@ -457,6 +471,7 @@ private struct ReorderLiftLayer: View {
         (session.copy?(session.target) ?? AnyView(EmptyView()))
             .frame(width: session.copySize.width, height: session.copySize.height)
             .scaleEffect(session.copyScale)
+            .scaleEffect(session.copyBreath)
             .shadow(.floating, strength: session.copyLift)
             .opacity(session.copyOpacity)
             .position(session.copyPosition)
@@ -473,13 +488,13 @@ private struct ReorderLiftLayer: View {
 
 // MARK: - The lift gesture
 
-//A UIKit long press on the grid: until it fires, the scroll, the cover and the cells' own taps keep the touch
+//A UIKit recognizer on the grid: until it lifts, the scroll, the cover and the cells' own taps keep the touch
 private struct ReorderLiftGesture: UIGestureRecognizerRepresentable {
 
     //Injected
     let space: UUID
-    let canLift: (CGPoint) -> Bool
-    let onLift: (_ point: CGPoint, _ gridOrigin: CGPoint) -> Bool
+    let canLift: (_ down: CGPoint) -> Bool
+    let onLift: (_ down: CGPoint, _ point: CGPoint, _ gridOrigin: CGPoint) -> Bool
     let onMove: (CGPoint) -> Void
     let onDrop: (_ cancelled: Bool) -> Void
 
@@ -487,25 +502,23 @@ private struct ReorderLiftGesture: UIGestureRecognizerRepresentable {
         Coordinator(converter: converter)
     }
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let press = UILongPressGestureRecognizer()
-        press.minimumPressDuration = ReorderStyle.liftDelay
-        press.allowableMovement = ReorderStyle.slop
+    func makeUIGestureRecognizer(context: Context) -> ReorderLiftRecognizer {
+        let press = ReorderLiftRecognizer()
         press.delegate = context.coordinator
         return press
     }
 
-    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ press: ReorderLiftRecognizer, context: Context) {
         context.coordinator.space = space
         context.coordinator.canLift = canLift
     }
 
-    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ press: ReorderLiftRecognizer, context: Context) {
         let point = context.converter.location(in: .named(space))
         switch press.state {
         case .began:
             let global = context.converter.location(in: .global)
-            guard onLift(point, CGPoint(x: global.x - point.x, y: global.y - point.y)) else { return }
+            guard onLift(press.touchDown(from: point), point, CGPoint(x: global.x - point.x, y: global.y - point.y)) else { return }
             context.coordinator.cancelSiblings() //Load-bearing: without it the cell's own Button fires at release
         case .changed:
             onMove(point)
@@ -539,8 +552,17 @@ private struct ReorderLiftGesture: UIGestureRecognizerRepresentable {
             return true
         }
 
+        //Asked about the photo the finger came down on, not the one a sideways drag may have reached since
         func gestureRecognizerShouldBegin(_ press: UIGestureRecognizer) -> Bool {
-            canLift(converter.location(in: .named(space)))
+            let point = converter.location(in: .named(space))
+            return canLift((press as? ReorderLiftRecognizer)?.touchDown(from: point) ?? point)
+        }
+
+        //A pan from above (the scroll's, the cover's swipe down) waits for the lift to fail, so a fast sideways drag
+        //can't go to a pan that happened to see the same move first. An up-or-down drag fails the lift inside the
+        //pan's own 10pt, so a scroll never starts late
+        func gestureRecognizer(_ press: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other.view !== press.view && other is UIPanGestureRecognizer
         }
 
         //SwiftUI's own gestures (the cell's Button or tap) share our hosting view; the scroll's and the cover's pans don't
@@ -559,5 +581,82 @@ private struct ReorderLiftGesture: UIGestureRecognizerRepresentable {
             }
             siblings.removeAllObjects()
         }
+    }
+}
+
+//Lifts on a still hold, or at once on a drag that heads across the grid; a drag that heads up or down first is the
+//scroll's. A long press can't do the second: it fails the moment the finger leaves its slop, whichever way it went
+private final class ReorderLiftRecognizer: UIGestureRecognizer {
+
+    //Local state
+    private var finger: UITouch?
+    private var down: CGPoint = .zero //Window space
+    private var hold: Timer?
+
+    //How far the finger has come since it touched down, in screen points
+    private var travel: CGSize {
+        guard let finger else { return .zero }
+        let now = finger.location(in: nil)
+        return CGSize(width: now.x - down.x, height: now.y - down.y)
+    }
+
+    //Where the finger came down, in the space `point` (the finger now) is given in
+    func touchDown(from point: CGPoint) -> CGPoint {
+        let travel = travel
+        return CGPoint(x: point.x - travel.width, y: point.y - travel.height)
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard finger == nil, touches.count == 1, let touch = touches.first else {
+            if state == .possible { state = .failed } //A second finger before the lift: not a reorder
+            return
+        }
+        finger = touch
+        down = touch.location(in: nil)
+        let hold = Timer(timeInterval: ReorderStyle.liftDelay, target: self, selector: #selector(held), userInfo: nil, repeats: false)
+        RunLoop.main.add(hold, forMode: .common) //Common modes: a scroll tracking the same finger would stall a default-mode timer
+        self.hold = hold
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        switch state {
+        case .possible:
+            let travel = travel
+            let across = abs(travel.width)
+            let along = abs(travel.height)
+            if across >= ReorderStyle.sideways, across > along {
+                state = .began //Heading across: nothing scrolls that way, so the photo is in the hand at once
+            } else if hypot(across, along) > ReorderStyle.slop {
+                state = .failed //Heading up or down before the hold is up: the scroll's
+            }
+        case .began, .changed:
+            state = .changed
+        default:
+            break
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        state = state == .possible ? .failed : .ended //Let go before the lift: a tap, and the cell's own
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        state = state == .possible ? .failed : .cancelled
+    }
+
+    override func reset() {
+        super.reset()
+        hold?.invalidate()
+        hold = nil
+        finger = nil
+    }
+
+    //Held still for the whole delay
+    @objc private func held() {
+        guard state == .possible, finger != nil else { return }
+        state = .began
     }
 }

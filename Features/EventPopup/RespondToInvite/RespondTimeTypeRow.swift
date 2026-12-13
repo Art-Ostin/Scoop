@@ -55,19 +55,17 @@ extension RespondTimeTypeRow {
     }
 
     private var eventTitleAndInfo: some View {
-        Button {
-            showInfo()
-        } label: {
-            HStack(alignment: .top, spacing: Spacing.sm) {
-                Text(eventType.longTitle)
-                    .font(.body(17, .bold))
-                Image(systemName: "info.circle")
-                    .foregroundStyle(Color.textTertiary)
-                    .font(.body(11, .medium))
-                    .offset(x: -8, y: -2) //Geometry: nudged in toward the title
-            }
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            Text(eventType.longTitle)
+                .font(.body(17, .bold))
+            Image(systemName: "info.circle")
+                .foregroundStyle(Color.textTertiary)
+                .font(.body(11, .medium))
+                .offset(x: -8, y: -2) //Geometry: nudged in toward the title
         }
-        .shrinkButton() //Not growButton: the pager clips a grow at its edge
+        .shrinkPress { //Not growPress: the pager clips a grow at its edge
+            showInfo()
+        }
     }
 
     //InviteTypeRow's dots: they step with the message's line count, so they never land on its text

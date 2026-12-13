@@ -146,10 +146,8 @@ extension DropdownCustomMenu {
             }
     }
 
-    private func pressAnimation(shrunk: Bool) -> Animation {
-        shrunk ? .snappy(duration: pressEffect.pressDuration)
-               : .spring(response: pressEffect.release.response,
-                         dampingFraction: pressEffect.release.damping)
+    private func pressAnimation(shrunk: Bool) -> Animation? {
+        shrunk ? pressEffect.press : pressEffect.release
     }
 
     private func openMenu() {

@@ -175,6 +175,7 @@ struct AlertCardBackground: ViewModifier {
 }
 
 extension View {
+        
     func customAlertCard(
         isPresented: Binding<Bool>,
         

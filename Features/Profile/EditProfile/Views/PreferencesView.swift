@@ -35,5 +35,6 @@ struct PreferencesView: View {
                     .foregroundStyle(Color.textTertiary)
             }
         }
+        .listSectionSpacing(Spacing.xxxl) //Gives back the 18pt Interests' zero spacing takes from the gap above: 0 + 36 is the List's own xl
     }
 }

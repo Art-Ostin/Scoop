@@ -11,6 +11,7 @@ import FirebaseAuth
 struct DraftProfile: Codable {
     let id: String
     let email: String
+//    var university: University = 
     var sex = ""
     var attractedTo = ""
     var year = ""

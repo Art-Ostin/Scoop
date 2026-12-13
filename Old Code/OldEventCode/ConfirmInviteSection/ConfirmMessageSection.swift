@@ -65,6 +65,7 @@ extension ConfirmMessageSection {
             Image("EditButtonBlack")
                 .scaleEffect(0.8, anchor: .top)
         }
+        .contentShape(Rectangle()) //the whole frame taps
         .shrinkPress {showMessageScreen = true}
     }
     
@@ -81,6 +82,7 @@ extension ConfirmMessageSection {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Color.fillGray.opacity(0.5), in: .capsule)
+                .contentShape(Rectangle()) //the whole frame taps
                 .shrinkPress {
                     showMessageScreen = true
                 }

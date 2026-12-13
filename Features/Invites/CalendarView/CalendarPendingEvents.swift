@@ -124,24 +124,22 @@ extension CalendarPendingEvents {
     private func overflowChip(_ day: Date, hidden: Int) -> some View {
         let isOpen = openDays.contains(day)
 
-        return Button { toggleOverflow(day) } label: {
-            Group {
-                if isOpen {
-                    Image(systemName: "chevron.up")
-                        .font(.icon(13, .semibold))
-                } else {
-                    Text("+\(hidden)")
-                        .font(.body(14, .bold))
-                }
+        return Group {
+            if isOpen {
+                Image(systemName: "chevron.up")
+                    .font(.icon(13, .semibold))
+            } else {
+                Text("+\(hidden)")
+                    .font(.body(14, .bold))
             }
-            .foregroundStyle(Color.textSecondary)
-            .frame(width: AvatarFace.faceSize, height: AvatarFace.faceSize)
-            .padding(AvatarFace.ring)
-            .glassEffectIfAvailable(shape: Circle())
-            .clipShape(Circle()) //Clips the glass's own cast shadow — the no-shadow floor, matching the lenses
-            .contentShape(Circle())
         }
-        .shrinkButton() //Not shrinkPress, whose raw DragGesture would claim the pager's pan
+        .foregroundStyle(Color.textSecondary)
+        .frame(width: AvatarFace.faceSize, height: AvatarFace.faceSize)
+        .padding(AvatarFace.ring)
+        .glassEffectIfAvailable(shape: Circle())
+        .clipShape(Circle()) //Clips the glass's own cast shadow — the no-shadow floor, matching the lenses
+        .contentShape(Circle())
+        .shrinkPress { toggleOverflow(day) }
         .instantPressDelivery()
         .accessibilityLabel(isOpen ? "Show fewer" : "\(hidden) more invites")
     }
@@ -151,32 +149,28 @@ extension CalendarPendingEvents {
         let lensID = "\(face.invite.id)#\(Int(day.timeIntervalSinceReferenceDate))"
         let name = face.invite.profile.name
 
-        return Button {
-            onOpen(face.invite, day) //First, so the card opens on the tapped day
-            selectedLensID = lensID
-        } label: {
-            AvatarFace(image: face.invite.image, isFirst: face.isFirst, gap: faceSpacing)
-        }
-        .shrinkButton()
-        .instantPressDelivery()
-        .accessibilityLabel(face.isFirst ? name : "\(name) — alternative day") //The same name sits on up to 3 rows
-        .eventZoom(isPresented: isPresented(lensID)) {
-            card(face.invite)
-        }
+        return AvatarFace(image: face.invite.image, isFirst: face.isFirst, gap: faceSpacing)
+            .shrinkPress {
+                onOpen(face.invite, day) //First, so the card opens on the tapped day
+                selectedLensID = lensID
+            }
+            .instantPressDelivery()
+            .accessibilityLabel(face.isFirst ? name : "\(name) — alternative day") //The same name sits on up to 3 rows
+            .eventZoom(isPresented: isPresented(lensID)) {
+                card(face.invite)
+            }
     }
 
     private func meetingButton(_ meeting: EventProfile) -> some View {
-        Button {
-            selectedLensID = meeting.id
-        } label: {
-            AvatarFace(image: meeting.image, isFirst: true, tint: .accent)
-        }
-        .shrinkButton()
-        .instantPressDelivery()
-        .accessibilityLabel("Meeting \(meeting.profile.name)")
-        .eventZoom(isPresented: isPresented(meeting.id)) {
-            meetingCard(meeting)
-        }
+        AvatarFace(image: meeting.image, isFirst: true, tint: .accent)
+            .shrinkPress {
+                selectedLensID = meeting.id
+            }
+            .instantPressDelivery()
+            .accessibilityLabel("Meeting \(meeting.profile.name)")
+            .eventZoom(isPresented: isPresented(meeting.id)) {
+                meetingCard(meeting)
+            }
     }
 
     //Clears only if it's still this avatar's, so a card that finishes closing can't close a newer one

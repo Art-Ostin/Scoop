@@ -47,6 +47,7 @@ extension SelectionSection {
     private func icon(_ resource: ImageResource, page: Int, scale: CGFloat = 1) -> some View {
         Image(resource)
             .scaleEffect(scale)
+            .contentShape(Rectangle()) //the whole frame taps
             .shrinkPress { selectedPage = page }
             .getRect($ui.pageIconFrames[page], coordSpace: Self.selectionSpace)
     }

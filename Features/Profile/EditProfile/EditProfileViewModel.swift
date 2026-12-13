@@ -21,9 +21,11 @@ import SwiftUI
 
     var updatedFields: [UserProfile.Field : Any] = [:]
     private var uploads: [Int: PendingUpload] = [:] //One per replaced photo, started by the editor's Save and keyed by the photo's ORIGINAL slot, so it follows its photo through any reorder
+    private var sources: [Int: PhotoSource] = [:] //Originals of photos edited this visit; never saved
     private(set) var photoOrder: [Int] = Array(0..<photoSlots) //photoOrder[slot] = the original slot of the photo shown there; also its grid id
     @ObservationIgnored private var importedGallery: [String] //The stored imagePathURL `images` were loaded from
     private(set) var didSave = false //A save leaves the edits above in place, so showSaveButton alone still reads true after one
+    private(set) var didDiscard = false //Cancel's Discard, answered in the cover: the presenter has no save left to offer
 
     init(session: Session, storageService: StorageServicing, userRepo: UserRepository, imageLoader: ImageLoading,
          importedImages: [UIImage], importedGallery: [String]) {
@@ -40,7 +42,7 @@ import SwiftUI
     var user: UserProfile { session.user }
 
     var showSaveButton: Bool { !updatedFields.isEmpty || !uploads.isEmpty || hasReorderedPhotos }
-    var hasUnsavedChanges: Bool { showSaveButton && !didSave } //Read by the presenter once the cover has closed
+    var hasUnsavedChanges: Bool { showSaveButton && !didSave && !didDiscard } //Read by the presenter once the cover has closed
 
     func set<T: Equatable>(_ key: UserProfile.Field, _ kp: WritableKeyPath<UserProfile, T>,  to value: T) {
         draft[keyPath: kp] = value
@@ -57,12 +59,31 @@ import SwiftUI
     }
     
     func setMeetupPreferences(_ value: MeetupPreferences) {
+        var value = value
+        value.daysUpdatedAt = daysUpdatedAt(for: value.preferredDays) //Read off the draft as it stood, so before the draft takes the new value
         draft.meetupPreferences = value
-        updatedFields[.meetupPreferences] = value == user.meetupPreferences ? nil : [
+        guard value != user.meetupPreferences else {
+            updatedFields.removeValue(forKey: .meetupPreferences)
+            return
+        }
+        var fields: [String: Any] = [
             "preferredActivities": value.preferredActivities,
             "preferredDays": value.preferredDays,
             "dreamDate": value.dreamDate
         ]
+        if let stamp = value.daysUpdatedAt { fields["daysUpdatedAt"] = stamp } //The write replaces the whole map, so days left alone carry their stamp through it
+        updatedFields[.meetupPreferences] = fields
+    }
+
+    //The stamp behind Best days' week follows the days, not the save: days as stored keep the stored stamp (so the other
+    //answers, or the same days picked again, never renew the week) and a change is stamped once, when it is first made.
+    //It lives in the draft until a save, so edits that are dropped take their week with them.
+    private func daysUpdatedAt(for days: [String]) -> Date? {
+        guard !days.isEmpty else { return nil } //No days, no week
+        let picked = Set(days), stored = user.meetupPreferences, drafted = draft.meetupPreferences
+        if picked == Set(stored.preferredDays) { return stored.daysUpdatedAt }
+        if picked == Set(drafted.preferredDays), let stamp = drafted.daysUpdatedAt { return stamp } //Stamped already this visit: the editor saves at the back tap and again as it disappears
+        return Date.now
     }
     
 
@@ -187,9 +208,18 @@ extension EditProfileViewModel {
         guard photoOrder.indices.contains(slot) else { return }
         if images.indices.contains(slot) { images[slot] = image.image }
         let origin = photoOrder[slot]
+        sources[origin] = image.source
         if let earlier = uploads[origin] { Task { await discard(uploads: [earlier]) } } //Edited twice: the first upload is an orphan once it lands
         startUpload(image.image, at: origin)
     }
+
+    func source(at slot: Int) -> PhotoSource? {
+        photoOrder.indices.contains(slot) ? sources[photoOrder[slot]] : nil
+    }
+
+    //Discard chosen while the cover is still up. Only the decision is recorded: the edits stay as they are, so nothing
+    //changes under the closing screen, and the presenter drops their uploads once it has gone
+    func markDiscarded() { didDiscard = true }
 
     //Edits the presenter dropped: whatever their uploads landed is unreferenced
     func discardEdits() {

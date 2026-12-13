@@ -7,77 +7,63 @@
 
 import SwiftUI
 
-// The pressed look for a button. Released values are always identity
-// (scale 1, opacity 1, brightness 0), so each preset only sets what it changes.
+// MARK: - The effect
+
+//A button's pressed look and the springs that take it there and back; rest is always scale 1, opacity 1, brightness 0
 struct PressEffect {
     var scale: CGFloat
     var opacity: Double = 1
     var brightness: Double = 0
-    var pressDuration: Double
-    // Dead time between the lift and the release animation, so a fast tap still shows the
-    // press. Only worth paying when there's a dim to see — scale alone reads on the way down.
-    var releaseHold: Double = 0.12
-    var release: (response: Double, damping: Double)
-    // Lands the release on the frame it is asked for instead of the spring + 0.48 s un-dim: for a
-    // button whose state flips as it is released (a send button turning empty), where the standard
-    // ramp would wash the new fill for half a second.
-    var instantRelease = false
+    var press: Animation? = .spring(duration: 0.14, bounce: 0) //Down fast with no overshoot; nil lands on the touch-down frame
+    var release: Animation = .spring(duration: 0.35, bounce: 0.35) //Back with one soft overshoot
+    var fade: Animation = .spring(duration: 0.3, bounce: 0) //The dim and brighten return without a bounce
+    var releaseHold: Double = 0.12 //The shortest a press stays down, so a fast tap is still seen
+    var instantRelease = false //Lets go with no animation, for a button whose fill flips as it is released
 
-    // Shrinks and dims — the standard tinted-button press.
-    static let shrink = PressEffect(scale: 0.9, opacity: 0.75, pressDuration: 0.12, release: (0.4, 0.45))
-    // Dims without moving, on the touch-down frame, and releases on the spot — the chat's send button,
-    // whose draft field lifts beside it instead (SendChoreography).
-    static let dim = PressEffect(scale: 1, opacity: 0.25, pressDuration: 0, releaseHold: 0, release: (0.25, 1), instantRelease: true)
-    // Shrinks without dimming — for buttons whose fill flips on tap. The dim's slow return
-    // would wash out the new color, and a bouncy settle keeps the label rasterized at a
-    // fractional scale (soft glyphs) long after the fill has landed. Releases at once, flat.
-    static let select = PressEffect(scale: 0.9, pressDuration: 0.12, releaseHold: 0, release: (0.25, 1))
-    // Grows and brightens — the iOS 18 glass fallback's press, and the invite button's (its lens
-    // well rides inside the press, so the disc grows whole).
-    static let grow = PressEffect(scale: 1.22, brightness: 0.2, pressDuration: 0.15, release: (0.35, 0.38))
+    static let maxTravel: CGFloat = 12 //The most a press moves a view's long side, in points
 
-    // The standard press at a fifth of the travel, for a surface a full shrink overwhelms —
-    // a wide row inside a card group, whose siblings hold still while it moves.
+    //Shrinks and dims: the standard press
+    static let shrink = PressEffect(scale: 0.9, opacity: 0.75)
+
+    //The standard press at a fifth of the travel, for a wide row or card; no hold, so a touch that turns into a scroll does not dwell
     static let subtleShrink: PressEffect = {
         var effect = shrink.scaled(to: 0.2)
-        // Releases on the same frame it is cancelled. With `instantPressDelivery` the press
-        // lands on touch-down, so a touch that turns into a scroll shows it for a frame or
-        // two — and it is the hold, not the shrink, that would make that blip dwell.
         effect.releaseHold = 0
-        // Less overshoot than the standard 0.45 — damping runs the other way, so a higher
-        // number is a smaller bounce. This rides wide, text-heavy rows, and a springier settle
-        // holds their glyphs at a fractional scale long enough to read as soft.
-        effect.release = (0.4, 0.65)
         return effect
     }()
 
-    // A gentler take on a press: every amount it travels — the shrink, the dim, the brighten —
-    // kept in proportion, so it reads as the same gesture rather than a slower one. Durations
-    // and the release spring are deliberately NOT scaled: the spring is character, not
-    // distance, and the overshoot already shrinks with the travel it settles through. Damping
-    // it in proportion as well double-counts, and the press lands flat.
+    //Grows and brightens: the pre-iOS 26 glass press, and the invite button's
+    static let grow = PressEffect(scale: 1.22, brightness: 0.2, release: .spring(duration: 0.35, bounce: 0.4))
+
+    //Shrinks without dimming and returns flat, for a button whose fill flips on tap: a dim or a bounce would smear the new colour
+    static let select = PressEffect(scale: 0.9, release: .spring(duration: 0.25, bounce: 0), releaseHold: 0)
+
+    //Dims in place on the touch-down frame and lets go at once: the chat's send button, whose draft field lifts beside it
+    static let dim = PressEffect(scale: 1, opacity: 0.25, press: nil, releaseHold: 0, instantRelease: true)
+
+    //The same press at a fraction of its travel: shrink, dim and brighten in proportion, springs unchanged
     func scaled(to fraction: Double) -> PressEffect {
-        PressEffect(
-            scale: 1 - (1 - scale) * CGFloat(fraction),
-            opacity: 1 - (1 - opacity) * fraction,
-            brightness: brightness * fraction,
-            pressDuration: pressDuration,
-            releaseHold: releaseHold,
-            release: release,
-            instantRelease: instantRelease
-        )
+        var effect = self
+        effect.scale = 1 - (1 - scale) * CGFloat(fraction)
+        effect.opacity = 1 - (1 - opacity) * fraction
+        effect.brightness = brightness * fraction
+        return effect
+    }
+
+    //Caps the long side's travel at `maxTravel`, so a wide button moves no further than a small icon
+    func fitted(to longSide: CGFloat) -> PressEffect {
+        let travel = abs(1 - scale) * longSide
+        return travel > Self.maxTravel ? scaled(to: Double(Self.maxTravel / travel)) : self
     }
 }
 
-// A button's press AS RENDERED — the interpolated scale, brightness and opacity this frame, not the
-// targets the model holds. Published up the tree by every PressAnimation so a flight lifting the
-// button off the screen can take off from the pose the finger left it in (the event zoom's
-// capsule hero, the lens cover's circle): without it a deliberate press grew the invite disc 22%
-// and the flying copy snapped back to 1.0 on the release frame (sim 2026-09-04).
+// MARK: - The pose, for flights
+
+//A button's press as rendered this frame, so a flight lifting it off the screen takes off from the pose the finger left
 struct PressPose: Equatable {
     var scale: CGFloat
     var brightness: Double
-    var opacity: Double = 1 //The standard shrink also dims to 0.75: a copy taking off at full opacity brightens in one frame
+    var opacity: Double = 1 //The shrink also dims: a copy taking off at full opacity would brighten in one frame
     static let rest = PressPose(scale: 1, brightness: 0)
 }
 
@@ -89,8 +75,7 @@ struct PressPoseKey: PreferenceKey {
     }
 }
 
-// Rides beside the real effects with the same animatable values, so its body re-runs each frame
-// of a press and the preference carries what the effects are drawing. Renders nothing itself.
+//Animates beside the real effects, so its body re-runs each frame and the preference carries what is drawn; renders nothing
 private struct PressPoseReporter: ViewModifier, Animatable {
     var scale: CGFloat
     var brightness: Double
@@ -106,70 +91,89 @@ private struct PressPoseReporter: ViewModifier, Animatable {
     }
 }
 
-// Animates the press look (scale/opacity/brightness/shadow) whenever `isPressed`
-// flips. Both entry points feed it: PressButtonStyle from the system's
-// configuration.isPressed, PressEffectModifier from its own drag gesture.
+// MARK: - The animation
+
+//Animates the press whenever `isPressed` flips; PressButtonStyle and PressEffectModifier both feed it
 private struct PressAnimation: ViewModifier {
+
+    //Injected
     let isPressed: Bool
     let effect: PressEffect
     let elevation: Elevation?
     let tint: Color
+
+    //Local view state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1
     @State private var opacity: Double = 1
     @State private var brightness: Double = 0
     @State private var shadowStrength: Double = 1
+    @State private var longSide: CGFloat = 0
     @State private var pressStart: Date?
+    @State private var pendingRelease: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
+            .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { longSide = $0 }
             .scaleEffect(scale)
             .opacity(opacity)
             .brightness(brightness)
             .shadow(elevation, tint: tint, strength: shadowStrength)
             .modifier(PressPoseReporter(scale: scale, brightness: brightness, opacity: opacity))
-            .onChange(of: isPressed) { _, isPressed in onPressed(isPressed) }
-    }
-
-    func onPressed(_ isPressed: Bool) {
-        guard !isPressed else {
-            pressStart = .now
-            // A zero press duration is a one-frame press, not a zero-length spring.
-            withAnimation(effect.pressDuration > 0 ? .snappy(duration: effect.pressDuration) : nil) {
-                scale = effect.scale; opacity = effect.opacity; brightness = effect.brightness
-                shadowStrength = Elevation.pressedStrength
+            .onChange(of: isPressed) { _, pressed in
+                if pressed { press() } else { lift() }
             }
-            return
-        }
-        // Hold off the bounce so the press stays visible on a fast tap.
-        let elapsed = pressStart.map { Date.now.timeIntervalSince($0) } ?? effect.releaseHold
-        let hold = max(0, effect.releaseHold - elapsed)
-        // No hold means release on this frame — an async hop would cost one anyway.
-        guard hold > 0 else { return release() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + hold) { release() }
     }
 
-    func release() {
+    //The look this press lands on: capped by the view's size, and under Reduce Motion a dim with no travel
+    private var pressedLook: PressEffect {
+        var look = effect.fitted(to: longSide)
+        guard reduceMotion else { return look }
+        if look.opacity == 1 && look.brightness == 0 { look.opacity = 0.8 }
+        look.scale = 1
+        return look
+    }
+
+    private func press() {
+        pendingRelease?.cancel() //A second tap inside the hold must not be let go by the first
+        pressStart = .now
+        let look = pressedLook
+        withAnimation(effect.press) {
+            scale = look.scale; opacity = look.opacity; brightness = look.brightness
+            shadowStrength = Elevation.pressedStrength
+        }
+    }
+
+    //Keeps a fast tap down for `releaseHold` so the press is seen, then lets go
+    private func lift() {
+        let held = pressStart.map { Date.now.timeIntervalSince($0) } ?? effect.releaseHold
+        let wait = effect.releaseHold - held
+        guard wait > 0 else { return release() }
+        pendingRelease = Task {
+            try? await Task.sleep(for: .seconds(wait))
+            if !Task.isCancelled { release() }
+        }
+    }
+
+    private func release() {
         guard !effect.instantRelease else {
-            var settle = Transaction()
-            settle.disablesAnimations = true
-            withTransaction(settle) { scale = 1; shadowStrength = 1; opacity = 1; brightness = 0 }
+            var snap = Transaction()
+            snap.disablesAnimations = true
+            withTransaction(snap) { scale = 1; shadowStrength = 1; opacity = 1; brightness = 0 }
             return
         }
-        withAnimation(.spring(response: effect.release.response, dampingFraction: effect.release.damping)) {
-            scale = 1; shadowStrength = 1
-        }
-        withAnimation(.easeOut(duration: 0.48)) { opacity = 1; brightness = 0 }
+        withAnimation(effect.release) { scale = 1; shadowStrength = 1 }
+        withAnimation(effect.fade) { opacity = 1; brightness = 0 }
     }
 }
 
-// Shadow subtly changes with elevation, so it's taken as a parameter.
+// MARK: - On a Button
+
 struct PressButtonStyle: ButtonStyle {
     var effect: PressEffect
-    var elevation: Elevation?
+    var elevation: Elevation? //The shadow tightens with the press, so the style draws it
     var tint: Color = .accent
-    // The system's pressed flag, for a view that moves WITH the press (the chat's draft field
-    // lifting beside its send button): the button's own look stays PressEffect's.
-    var onPressChanged: ((Bool) -> Void)? = nil
+    var onPressChanged: ((Bool) -> Void)? = nil //The system's pressed flag, for a view that moves with the press (the chat's draft field)
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -178,111 +182,91 @@ struct PressButtonStyle: ButtonStyle {
     }
 }
 
-// Same press look as PressButtonStyle, but driven by a gesture so it can be
-// applied to any view (e.g. an Image) without wrapping it in a Button.
+// MARK: - On any view, by gesture
+
+//The same press driven by a drag gesture, for a view that cannot be a Button: a field that is a button until it is focused
 struct PressEffectModifier: ViewModifier {
+
+    //Injected
     var effect: PressEffect
     var elevation: Elevation?
     var tint: Color = .accent
-    //Off, the press stands down and the touches go on to its content: a field that is a button until it's focused
-    var isEnabled = true
+    var isEnabled = true //Off, the press stands down and the touches go on to its content
     var action: (() -> Void)?
 
+    //Local view state
     @Environment(\.scenePhase) private var scenePhase
     @State private var isPressed = false
-    // Latched once the touch travels past the slop: a drag never fires the action,
-    // even when the finger circles back near its start before release.
-    @State private var wasDrag = false
+    @State private var wasDrag = false //Latched once the touch passes the slop: a drag never fires the action, even if the finger circles back
 
-    // Finger travel below this still counts as a tap. Straight-line (hypot), so the
-    // slop nests inside container drag recognizers' Euclidean slop (the invite card's
-    // dismiss drag claims at 12pt) — a per-axis box would let ~13pt diagonals read as taps.
-    private static let tapSlop: CGFloat = 10
+    private static let tapSlop: CGFloat = 10 //Travel under this is still a tap; straight-line, so it nests inside the invite card's 12pt dismiss drag
 
     func body(content: Content) -> some View {
         content
             .modifier(PressAnimation(isPressed: isPressed, effect: effect, elevation: elevation, tint: tint))
             .contentShape(Rectangle())
-            // GLOBAL coordinates: a view that rides its container's drag (the invite card
-            // chasing a dismiss flick) cancels the finger's travel out of a local-space
-            // translation, so a committed drag would read as a tap at release.
-            .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .onChanged { value in
-                        if hypot(value.translation.width, value.translation.height) >= Self.tapSlop {
-                            wasDrag = true
-                            isPressed = false // turned into a drag — let the press go
-                        } else if !wasDrag {
-                            isPressed = true
-                        }
-                    }
-                    .onEnded { value in
-                        isPressed = false
-                        let dragged = wasDrag
-                        wasDrag = false
-                        // Only fire on a true tap: never after a drag, and only released
-                        // where it started.
-                        if let action, !dragged,
-                           hypot(value.translation.width, value.translation.height) < Self.tapSlop {
-                            action()
-                        }
-                    },
-                isEnabled: isEnabled
-            )
-            // A cancelled touch (incoming call, app switch, system alert) never
-            // delivers onEnded, which owns the resets — without these the press
-            // would strand shrunk and the latch would eat the next tap
-            // (TimeCustomMenu's guard, mirrored).
-            .onChange(of: scenePhase) { _, phase in
-                guard phase != .active else { return }
-                isPressed = false
-                wasDrag = false
+            .gesture(tap, isEnabled: isEnabled)
+            .onChange(of: scenePhase) { _, phase in if phase != .active { reset() } } //A cancelled touch (a call, an app switch) never delivers onEnded
+            .onChange(of: isEnabled) { _, enabled in if !enabled { reset() } } //Switched off mid-touch, onEnded never comes either
+            .onDisappear { reset() }
+    }
+
+    //Global space: a view riding its container's drag would cancel the finger's travel out of a local translation
+    private var tap: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { value in
+                if travel(value) >= Self.tapSlop {
+                    wasDrag = true
+                    isPressed = false //Turned into a drag: let the press go
+                } else if !wasDrag {
+                    isPressed = true
+                }
             }
-            .onDisappear {
-                isPressed = false
-                wasDrag = false
+            .onEnded { value in
+                let tapped = !wasDrag && travel(value) < Self.tapSlop //Never after a drag, and only released where it started
+                reset()
+                if tapped { action?() }
             }
-            //Switched off mid-touch, the drag is cancelled and onEnded never comes: let the press go here
-            .onChange(of: isEnabled) { _, enabled in
-                guard !enabled else { return }
-                isPressed = false
-                wasDrag = false
-            }
+    }
+
+    private func travel(_ value: DragGesture.Value) -> CGFloat {
+        hypot(value.translation.width, value.translation.height)
+    }
+
+    private func reset() {
+        isPressed = false
+        wasDrag = false
     }
 }
 
+// MARK: - Modifiers
+
 extension View {
 
-    func shrinkButton(shadow: Elevation? = nil, tint: Color = .accent) -> some View {
-        pressButton(.shrink, shadow: shadow, tint: tint)
+    //Shrinks and dims: the standard press
+    func shrinkPress(shadow: Elevation? = nil, tint: Color = .accent, action: @escaping () -> Void) -> some View {
+        Button(action: action) { self }.pressButton(.shrink, shadow: shadow, tint: tint)
     }
 
-    func growButton(shadow: Elevation? = .glass, tint: Color = .accent) -> some View {
-        pressButton(.grow, shadow: shadow, tint: tint)
+    //The standard press at a fifth of the travel, for a wide row or card
+    func subtleShrinkPress(shadow: Elevation? = nil, tint: Color = .accent, action: @escaping () -> Void) -> some View {
+        Button(action: action) { self }.pressButton(.subtleShrink, shadow: shadow, tint: tint)
     }
 
-    func selectButton(shadow: Elevation? = nil, tint: Color = .accent) -> some View {
-        pressButton(.select, shadow: shadow, tint: tint)
+    //Grows and brightens
+    func growPress(shadow: Elevation? = .glass, tint: Color = .accent, action: @escaping () -> Void) -> some View {
+        Button(action: action) { self }.pressButton(.grow, shadow: shadow, tint: tint)
     }
 
+    
+    
+    //Styles a Button or NavigationLink that already exists (ScoopButton, the Meetup Preferences pencil) with any press - so no closure here
     func pressButton(_ effect: PressEffect, shadow: Elevation?, tint: Color, onPressChanged: ((Bool) -> Void)? = nil) -> some View {
         buttonStyle(PressButtonStyle(effect: effect, elevation: shadow, tint: tint, onPressChanged: onPressChanged))
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in }) //allows long presses, fixes bug
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in }) //Allows long presses, fixes bug
     }
 
-    func subtleShrinkButton(shadow: Elevation? = nil, tint: Color = .accent) -> some View {
-        pressButton(.subtleShrink, shadow: shadow, tint: tint)
-    }
-
-    // Apply the shrink press directly to any view (e.g. an Image) without wrapping it in a Button.
-    func shrinkPress(shadow: Elevation? = nil, tint: Color = .accent, action: (() -> Void)? = nil) -> some View {
-        press(.shrink, shadow: shadow, tint: tint, action: action)
-    }
-
-    func subtleShrinkPress(shadow: Elevation? = nil, tint: Color = .accent, isEnabled: Bool = true, action: (() -> Void)? = nil) -> some View {
-        press(.subtleShrink, shadow: shadow, tint: tint, isEnabled: isEnabled, action: action)
-    }
-
+    //The gesture-driven press: applied to the view itself, without wrapping it in a Button
     func press(_ effect: PressEffect, shadow: Elevation?, tint: Color, isEnabled: Bool = true, action: (() -> Void)?) -> some View {
         modifier(PressEffectModifier(effect: effect, elevation: shadow, tint: tint, isEnabled: isEnabled, action: action))
     }

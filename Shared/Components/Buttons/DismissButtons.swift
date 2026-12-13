@@ -40,11 +40,17 @@ struct DismissToolbarItem: ToolbarContent {
 struct DismissButton: View {
     @Environment(\.dismiss) private var dismiss
     let type: DismissType
-    
-    
+    var action: (() -> Void)? = nil //A screen that leaves its own way (a slide it drives itself) closes through this
+    var wearsToolbarGlyph = false //Standing where a toolbar's dismiss would: its glyph at that size
+
     var body: some View {
-        ScoopButton(shape: Circle(), size: .large, action: {dismiss()}) {
-            Image(systemName: type.symbolName)
+        ScoopButton(shape: Circle(), size: .large, action: { if let action { action() } else { dismiss() } }) {
+            if wearsToolbarGlyph {
+                Image(systemName: type.symbolName)
+                    .dismissGlyphStyle()
+            } else {
+                Image(systemName: type.symbolName)
+            }
         }
     }
 }
@@ -95,10 +101,7 @@ extension View {
         modifier(CheckBeforePop(invalid: invalid, triggerAlert: triggerAlert, onPop: onPop))
     }
 
-    /// Commits at the back tap for a screen with nothing to validate. `onDisappear` is a transition too
-    /// late — the screen behind renders its old values for the length of the slide and then snaps to the
-    /// new ones. Never refuses the pop; a screen that must also refuse uses `checkBeforePop` instead,
-    /// which carries the same hook (both write the one `popGuard`, so a screen takes one or the other).
+
     func commitBeforePop(_ commit: @escaping () -> Void) -> some View {
         modifier(CheckBeforePop(invalid: false, triggerAlert: .constant(false), onPop: commit))
     }

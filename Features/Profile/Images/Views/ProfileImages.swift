@@ -53,8 +53,14 @@ struct ProfileImages: View {
             }
             .padding(-6)
         } header: {
-            Text("Images")
-                .padding(.leading, -Spacing.sm) //Geometry: negates the header's row inset so it lines up with the large title
+            HStack(alignment: .bottom) {
+                Text("Images")
+                    .padding(.leading, -Spacing.sm) //Geometry: negates the header's row inset so it lines up with the large title
+                Spacer()
+                Text("Drag to reorder")
+                    .font(.body(12))
+                    .foregroundStyle(Color.textTertiary)
+            }
         }
         .headerProminence(.standard)
     }
@@ -119,7 +125,7 @@ extension ProfileImages {
     }
 
     private func editor(index: Int, image: UIImage) -> some View {
-        ProfileImageEditor(importedImage: ImageSlot(index: index, image: image), onSave: { updatedImage in
+        ProfileImageEditor(importedImage: ImageSlot(index: index, image: image, source: vm.source(at: index)), onSave: { updatedImage in
             Task { vm.changeImage(image: updatedImage) } //Next turn: the cell swap and the upload kick-off never hold the collapse's first frame
         }, onClose: {
             photoEditor = .closing //The buttons come back as the collapse starts, so the photo lands among them

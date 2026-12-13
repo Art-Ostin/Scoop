@@ -23,6 +23,7 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
     var nationality: [String]
     var lookingFor: String
     var lookingForText: String
+//    var university: University
     var degree: String
     var meetupPreferences: MeetupPreferences = MeetupPreferences(preferredActivities: [], preferredDays: [], dreamDate: "")
     
@@ -92,7 +93,7 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
 //Firestore field names (used for update/query keys to avoid typos).
 extension UserProfile {
     enum Field: String {
-        case name, sex, attractedTo, year, height, interests, degree,
+        case name, sex, attractedTo, year, height, interests, university, degree,
              meetupPreferences, hometown,
              nationality, lookingFor, lookingForText, imagePath, imagePathURL, drinking, smoking,
              marijuana, drugs, prompt1, prompt2, prompt3, languages,

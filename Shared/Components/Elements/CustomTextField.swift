@@ -13,15 +13,18 @@ struct UnderlinedTextField: View {
     @Binding var text: String
     let placeholder: String
 
+    //Local view state
+    @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 26 //Geometry: the field's own height at full size; scaled, as its font follows Dynamic Type
+
     var body: some View {
         VStack {
             TextField(placeholder, text: $text)
                 .frame(maxWidth: .infinity)
                 .font(.body(24, .medium))
                 .autocorrectionDisabled(true)
-                .tint(.accent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .frame(height: fieldHeight) //Held: the field gets shorter once its text starts to shrink, and the rule below rode up with it
 
             Capsule()
                 .frame(maxWidth: .infinity)

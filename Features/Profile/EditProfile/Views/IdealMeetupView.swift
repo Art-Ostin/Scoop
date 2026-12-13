@@ -23,22 +23,22 @@ struct IdealMeetupView: View {
                 invitation
             } else {
                 box("Go-to dates", value: activitiesSummary, top: Spacing.lg) { activitiesRow }
-                box("Best days", value: daysSummary) { dayStrip }
+                box("Best days", value: daysSummary, badge: activeWeekLabel) { dayStrip }
                 box("Dream date", value: dreamDateSummary, bottom: Spacing.lg, route: .dreamDate) { dreamQuote } //Typed, so it opens straight onto the keyboard
             }
         } header: {
-            HStack {
-                Text("Meetup Preferences")
-                    .padding(.leading, -Spacing.sm) //Geometry: negates the header's row inset so it lines up with the large title
-                Spacer()
-                //On the header, not a box: one editor holds all three answers, so the pencil sits on the group's name
-                NavigationLink(value: EditProfileRoute.meetupPreferences) {
+            NavigationLink(value: EditProfileRoute.meetupPreferences) {
+                HStack {
+                    Text("Meetup Preferences")
+                        .padding(.leading, -Spacing.sm) //Geometry: negates the header's row inset so it lines up with the large title
+                    Spacer()
+                    
                     Image(isEmpty ? "EditButton" : "EditGray")
-                        .expandHitArea()
                 }
-                .buttonStyle(.plain)
                 .accessibilityHidden(true) //The rows are already the VoiceOver buttons for this editor
             }
+            .pressButton(.shrink, shadow: nil, tint: .accent) //The link is the button, so the press is its style: a shrinkPress inside the label takes the tap from it
+
         }
     }
 }
@@ -57,9 +57,9 @@ extension IdealMeetupView {
     }
 
     //The top and bottom insets share out the 24pt between two boxes, so a touch in the gap belongs to the nearer one
-    private func box<Content: View>(_ title: String, value: String, top: CGFloat = Spacing.sm, bottom: CGFloat = Spacing.sm,
+    private func box<Content: View>(_ title: String, value: String, badge: String? = nil, top: CGFloat = Spacing.sm, bottom: CGFloat = Spacing.sm,
                                     route: EditProfileRoute = .meetupPreferences, @ViewBuilder content: () -> Content) -> some View {
-        answer(title, content: content)
+        answer(title, badge: badge, content: content)
             .meetupBorder(isEmpty: isEmpty)
             .accessibilityElement(children: .ignore) //One summary a box — before the link, so its combine keeps the button trait
             .accessibilityLabel(title)
@@ -69,13 +69,40 @@ extension IdealMeetupView {
             .listRowSeparator(.hidden)
     }
 
-    private func answer<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    //A box's badge — Best days' active week — shares its title's line, so a box without one is laid out exactly as before
+    private func answer<Content: View>(_ title: String, badge: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            Text(title)
-                .foregroundStyle(Color.textTertiary)
-                .font(.body(14))
+            if let badge {
+                ViewThatFits(in: .horizontal) { //Type too large for one line stacks the badge under its title rather than squeezing either
+                    HStack(alignment: .firstTextBaseline, spacing: 0) { //spacing 0: the Spacer carries the gap, so the badge holds the column's trailing edge, over Sun
+                        titleText(title)
+                        Spacer(minLength: Spacing.sm)
+                        badgeText(badge)
+                    }
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        titleText(title)
+                        badgeText(badge)
+                    }
+                }
+            } else {
+                titleText(title)
+            }
             content()
         }
+    }
+
+    private func titleText(_ title: String) -> some View {
+        Text(title)
+            .foregroundStyle(Color.textTertiary)
+            .font(.body(14))
+    }
+
+    //Smaller than the title and on its baseline, so the line is no taller for it: a badge coming or going never moves the box
+    private func badgeText(_ badge: String) -> some View {
+        Text(badge)
+            .foregroundStyle(Color.successGreen) //A valid state: the days are current for the week it names
+            .font(.body(12))
+            .lineLimit(1)
     }
 
     private func addText(_ text: String) -> some View {
@@ -201,6 +228,11 @@ extension IdealMeetupView {
         activities.isEmpty && preferredDays.isEmpty && dreamDate.isEmpty
     }
 
+    //Best days' active week, "Jul 10 – 17": on from the day the days change, gone by itself once that week is over
+    private var activeWeekLabel: String? {
+        preferences.activeWeek().map { FormatEvent.dayRange($0) }
+    }
+
     //What VoiceOver reads for each box: its answer, with full day names, or the "Add" the box shows
     private var activitiesSummary: String {
         activities.isEmpty ? "Add" : activities.formatted(.list(type: .and))
@@ -211,7 +243,9 @@ extension IdealMeetupView {
         let days = Self.weekdays.indices
             .filter { preferredDays.contains(Self.weekdays[$0]) }
             .map { dayNames[($0 + 1) % 7] }
-        return days.isEmpty ? "Add" : days.formatted(.list(type: .and))
+        guard !days.isEmpty else { return "Add" }
+        let summary = days.formatted(.list(type: .and))
+        return activeWeekLabel.map { "\(summary), updated for \($0)" } ?? summary
     }
 
     private var dreamDateSummary: String {
@@ -237,8 +271,8 @@ struct EditProfileOptionCapsule: View {
     
     var body: some View {
             Text(text)
-                .font(.body(15))
-                .foregroundStyle(Color.textPrimary)
+                .font(.body(13, .regular))
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, Spacing.sm)

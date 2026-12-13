@@ -43,6 +43,12 @@ sheet overlap handling:
      ) {
          bottomButton
      }
+
+Step 4: A SwiftUI TextField on a SHEET asks for its keyboard as the sheet starts up,
+so the two rise together (see `keyboardWithSheet()`):
+
+ TextField("Name", text: $name)
+     .keyboardWithSheet()
  */
 
 enum InstantKeyboard {
@@ -1101,6 +1107,208 @@ private struct SheetKeyboardOverlapObserver: UIViewRepresentable {
         private func stopDisplayLink() {
             displayLink?.invalidate()
             displayLink = nil
+        }
+    }
+}
+
+// MARK: - Keyboard rising with a sheet
+
+extension View {
+    /// The keyboard comes up WITH the sheet. Put this on a SwiftUI text field shown on a sheet:
+    ///
+    ///     TextField("Name", text: $name)
+    ///         .keyboardWithSheet()
+    ///
+    /// A `TextField` focused through `@FocusState` from `onAppear` only gets its keyboard once the sheet has landed,
+    /// and asking that field itself any earlier changed nothing on device (11 Dec 2026). A UIKit field of the app's
+    /// own does get it as the sheet starts: `InstantKeyboardField`, on the McGill Email sheet. So a stand-in of that
+    /// kind, unseen and of no size, takes the keyboard as the sheet enters the window and hands it to the real field
+    /// once the sheet has landed, or the moment SwiftUI focuses the field itself. It is one keyboard throughout: the
+    /// stand-in copies the field's keyboard settings, and whatever is typed before the hand-over is passed on. It
+    /// offers no suggestions of its own, so none flash in and go on a field that has autocorrection off.
+    ///
+    /// `text` is what the field holds as the sheet opens. The stand-in holds the same, so the keyboard rises as it will
+    /// stand for the field: lowercase keys after a word already there, not capitals that drop once the field takes over.
+    ///
+    /// The field keeps its own focus request (`@FocusState` from `onAppear`).
+    @ViewBuilder
+    func keyboardWithSheet(_ isOn: Bool = true, text: String = "") -> some View {
+        if isOn {
+            background(KeyboardWithSheet(text: text).frame(width: 0, height: 0)) //No size: nothing of the stand-in is seen or touched
+        } else {
+            self //No stand-in at all
+        }
+    }
+}
+
+//Sits behind the field it is declared on. Takes the keyboard as their sheet enters the window, and gives it to the field
+private struct KeyboardWithSheet: UIViewRepresentable {
+
+    //Injected
+    let text: String //The field's text as the sheet opens. Read once, as the stand-in is made: what is typed after that is the field's own
+
+    func makeUIView(context: Context) -> StandInField {
+        let field = StandInField()
+        field.text = text
+        field.seed = text
+        field.textColor = .clear
+        field.tintColor = .clear
+        field.isAccessibilityElement = false
+        field.autocorrectionType = .no //Its bar stays empty while it holds the keyboard: see `mirror`
+        field.inlinePredictionType = .no
+        return field
+    }
+
+    func updateUIView(_ field: StandInField, context: Context) {}
+
+    final class StandInField: UITextField {
+        private static let turns = 8 //Runloop turns the real field is looked for: it is mounted with this one, or a pass after
+        private static let takes = 10 //Tries at the keyboard, 50ms apart, as `InstantTextView.attemptFocus`
+        private static let handOvers = 20 //Tries at giving it to the real field, 50ms apart
+        private static let landing: TimeInterval = 0.6 //A sheet's rise, when no transition is there to say it has ended
+
+        var seed = "" //The real field's own text, which this one was given to hold: the keyboard reads its capitals off what is before the caret
+        private var hasBegun = false
+        private var visit = 0 //Advances when the hand-over is done or the sheet leaves: whatever is still pending finds nothing to do
+        private var observers: [NSObjectProtocol] = []
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, !hasBegun else { return }
+            hasBegun = true
+            let ticket = visit
+            DispatchQueue.main.async { [weak self] in //A turn on, as InstantTextView asks
+                self?.summon(ticket: ticket, search: 0)
+            }
+        }
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            if newWindow == nil {
+                finish()
+                if isFirstResponder { resignFirstResponder() }
+            }
+            super.willMove(toWindow: newWindow)
+        }
+
+        //The real field is given a few turns to be there, so that the keyboard asked for is its keyboard
+        private func summon(ticket: Int, search: Int) {
+            guard ticket == visit, window != nil else { return }
+            let field = realField()
+            guard field?.isFirstResponder != true else { return } //It has the keyboard already
+            if field == nil, search < Self.turns {
+                DispatchQueue.main.async { [weak self] in self?.summon(ticket: ticket, search: search + 1) }
+                return
+            }
+            if let field = field as? UITextField { mirror(field) }
+            take(ticket: ticket, triesLeft: Self.takes)
+        }
+
+        private func take(ticket: Int, triesLeft: Int) {
+            guard ticket == visit, window != nil, realField()?.isFirstResponder != true else { return }
+            var isComing = false
+            UIView.performWithoutAnimation { isComing = becomeFirstResponder() }
+            guard isComing else {
+                guard triesLeft > 0 else { return } //Nothing is lost: SwiftUI focuses the field when it always did
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.take(ticket: ticket, triesLeft: triesLeft - 1) }
+                return
+            }
+            observers = [
+                NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification, object: nil, queue: nil) { [weak self] note in
+                    let began = note.object as? UIView
+                    MainActor.assumeIsolated { self?.passOn(to: began) } //SwiftUI focused the field itself
+                }
+            ]
+            handOverOnceLanded(ticket: ticket)
+        }
+
+        //The field is given the keyboard when the sheet has stopped: no earlier, as a field asked mid-rise did not keep it
+        private func handOverOnceLanded(ticket: Int) {
+            if let coordinator = (screen?.next as? UIViewController)?.transitionCoordinator, coordinator.isAnimated {
+                let isFollowing = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    DispatchQueue.main.async { self?.handOver(ticket: ticket, attempt: 0) } //A turn after the rise has ended
+                }
+                if isFollowing { return }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.landing) { [weak self] in
+                self?.handOver(ticket: ticket, attempt: 0)
+            }
+        }
+
+        private func handOver(ticket: Int, attempt: Int) {
+            guard ticket == visit, isFirstResponder else { return } //SwiftUI focused the field first, or the sheet has gone
+            if let field = realField(), field.becomeFirstResponder() {
+                return passOn(to: field)
+            }
+            guard attempt < Self.handOvers else { //The field never took it: no keyboard is better than one that types into nothing
+                finish()
+                resignFirstResponder()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.handOver(ticket: ticket, attempt: attempt + 1) }
+        }
+
+        //The real field has the keyboard: what was typed into the stand-in meanwhile goes into it, and the stand-in is done.
+        //Both began with the same text and a caret at its end, so what goes over is only the difference: the letters deleted
+        //off that end here, then the letters added
+        private func passOn(to field: UIView?) {
+            guard let field, field !== self else { return }
+            if let input = field as? UIKeyInput {
+                let held = text ?? ""
+                let kept = held.commonPrefix(with: seed)
+                for _ in 0..<max(seed.count - kept.count, 0) { input.deleteBackward() }
+                let typed = String(held.dropFirst(kept.count))
+                if !typed.isEmpty { input.insertText(typed) }
+            }
+            text = nil
+            seed = "" //A second call, from the notification or the hand-over, finds nothing to pass
+            finish()
+        }
+
+        private func finish() {
+            visit &+= 1
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+        }
+
+        //The same keyboard as the field's, so nothing about it changes when the field takes it over. All but its suggestions:
+        //with autocorrection copied here the stand-in still offered "I / The / I'm" for the half second it held the keyboard,
+        //and they faded as the field (autocorrection off) took over (device, 11 Dec 2026). So the stand-in never offers any.
+        //A bar that fills in at the hand-over reads as the keyboard settling; one that empties reads as a fault
+        private func mirror(_ field: UITextField) {
+            keyboardType = field.keyboardType
+            keyboardAppearance = field.keyboardAppearance
+            returnKeyType = field.returnKeyType
+            enablesReturnKeyAutomatically = field.enablesReturnKeyAutomatically
+            autocapitalizationType = field.autocapitalizationType
+            spellCheckingType = field.spellCheckingType
+            smartQuotesType = field.smartQuotesType
+            smartDashesType = field.smartDashesType
+            smartInsertDeleteType = field.smartInsertDeleteType
+            textContentType = field.textContentType
+            isSecureTextEntry = field.isSecureTextEntry
+        }
+
+        //The sheet's own view: the first one up from here that a view controller owns
+        private var screen: UIView? {
+            sequence(first: self as UIView, next: \.superview).first(where: { $0.next is UIViewController })
+        }
+
+        //The field this stand-in is declared on: the sheet's only other text input, or of several the nearest
+        private func realField() -> UIView? {
+            guard let screen else { return nil }
+            var inputs: [UIView] = []
+            func collect(from view: UIView) {
+                if view !== self, (view is UITextField || (view as? UITextView)?.isEditable == true) { inputs.append(view) }
+                for subview in view.subviews { collect(from: subview) }
+            }
+            collect(from: screen)
+            guard inputs.count > 1 else { return inputs.first }
+            let own = convert(bounds, to: screen)
+            func gap(to view: UIView) -> CGFloat {
+                let frame = view.convert(view.bounds, to: screen)
+                return hypot(frame.midX - own.midX, frame.midY - own.midY)
+            }
+            return inputs.min { gap(to: $0) < gap(to: $1) }
         }
     }
 }

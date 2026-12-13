@@ -27,12 +27,38 @@ struct EditProfileView: View {
             InterestsView(vm: vm)
             PreferencesView(vm: vm)
         }
+        .listSectionSpacing(Spacing.xl)
         .reorderLiftLayer(isReordering: $isReorderingImage) //A lifted photo floats here, above its row's clip, and the List holds still under it
         .environment(\.defaultMinListRowHeight, 0)
         .contentMargins(.top, 12, for: .scrollContent)
         .contentMargins(.bottom, Spacing.clearance + 24, for: .scrollContent) //clears the floating edit button
         .listBackground(color: .canvasSunken)
-        .navigationTitle("Edit Profile")
+        .navigationTitle(inlineTitle)
+        .toolbar { largeTitle }
+    }
+}
+
+//The title. iOS 26: the big one reads "Edit Profile" and collapses into the user's name. iOS 18's bar has no slot
+//for a separate large title, so both read "Edit Profile". Earlier: .navigationTitle("Edit Profile") alone
+extension EditProfileView {
+
+    private static let title = "Edit Profile"
+
+    //The small centred title the big one collapses into
+    private var inlineTitle: String {
+        guard #available(iOS 26.0, *), !vm.draft.name.isEmpty else { return Self.title }
+        return vm.draft.name
+    }
+
+    @ToolbarContentBuilder
+    private var largeTitle: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: .largeTitle) { //Replaces the stock large title, which would read the name too
+                Text(Self.title)
+                    .font(.title(32, .bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
 

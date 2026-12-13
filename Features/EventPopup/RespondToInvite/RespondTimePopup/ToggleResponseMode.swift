@@ -28,6 +28,7 @@ struct ToggleResponseMode: View {
             }
         }
         .animation(.transition, value: timePopupPage)
+        .contentShape(Rectangle()) //the whole frame taps
         .shrinkPress {
             switchView()
         }

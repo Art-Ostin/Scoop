@@ -46,17 +46,15 @@ struct HistoryExpiredInvites: View {
 extension HistoryExpiredInvites {
 
     private func avatarButton(invite: EventProfile) -> some View {
-        Button {
-            selectedLensID = invite.id //One avatar per invite here, so its id alone is the lens id
-        } label: {
-            AvatarFace(image: invite.image, isFirst: true) //An expired invite has no later day to echo onto
-        }
-        .shrinkButton()
-        .instantPressDelivery()
-        .accessibilityLabel(invite.profile.name)
-        .eventZoom(isPresented: isPresented(invite.id)) {
-            card(invite)
-        }
+        AvatarFace(image: invite.image, isFirst: true) //An expired invite has no later day to echo onto
+            .shrinkPress {
+                selectedLensID = invite.id //One avatar per invite here, so its id alone is the lens id
+            }
+            .instantPressDelivery()
+            .accessibilityLabel(invite.profile.name)
+            .eventZoom(isPresented: isPresented(invite.id)) {
+                card(invite)
+            }
     }
 
     //Clears only if it's still this avatar's, so a card that finishes closing can't close a newer one

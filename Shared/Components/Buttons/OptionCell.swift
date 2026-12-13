@@ -42,15 +42,14 @@ struct OptionCell: View {
     }
 
     var body: some View {
-        Button { onTap() } label: {
+        Group {
             if isCircle {
                 circleLabel
-                
             } else {
                 chip
             }
         }
-            .shrinkButton()
+            .shrinkPress { onTap() }
             .showShakeAnimation(bool: shake)
             .sensoryFeedback(.warning, trigger: shake)
             .task(id: shake) { await clearHitMax() }

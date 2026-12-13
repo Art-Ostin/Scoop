@@ -26,17 +26,15 @@ struct InvitedTimeCell: View {
     let inactiveColour: Color = Color(red: 0.8, green: 0.79, blue: 0.78)
 
     var body: some View {
-        Button {
-            clickCell()
-        } label: {
-            timeCellLabel
-        }
-        .subtleShrinkButton() //a card this wide only needs a hint of travel; the full shrink dims it like a scrim
-        .accessibilityLabel(accessibilityText)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .sensoryFeedback(.selection, trigger: selectionTick)
-        .sensoryFeedback(.warning, trigger: shake)
-        .task(id: shake) {await resetShakeFlag()}
+        timeCellLabel
+            .subtleShrinkPress { //a card this wide only needs a hint of travel; the full shrink dims it like a scrim
+                clickCell()
+            }
+            .accessibilityLabel(accessibilityText)
+            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            .sensoryFeedback(.selection, trigger: selectionTick)
+            .sensoryFeedback(.warning, trigger: shake)
+            .task(id: shake) {await resetShakeFlag()}
     }
 }
 
@@ -156,7 +154,7 @@ extension View {
             .frame(minHeight: isLookingFor ? 64 : invitedTimeCellHeight)
             .background(Color.white, in: .rect(cornerRadius: CornerRadius.md))
             .stroke(CornerRadius.md, color:
-                        isSelected ? Color.accent :
+                        isSelected ? (isLookingFor ? Color.blackFill : Color.accent) : //Looking For's chosen card wears its radio's black; an invited time keeps the accent
                         isActive ? (isLookingFor ? Color.borderLight.opacity(0.8) : Color.borderLight) :
                         Color.borderLight.opacity(isActive ? 0.9 : 1) )
             .contentShape(.rect(cornerRadius: CornerRadius.md)) //the tap follows the card; ScoopButton's shape went with it

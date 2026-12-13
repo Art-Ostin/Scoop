@@ -48,18 +48,16 @@ struct EventDetails: View {
             flipButton(toBack: true)
         }
         .overlay(alignment: .bottomTrailing) {
-            Button {
-                openMaps()
-            } label: {
-                VStack(spacing: Spacing.xxs) {
-                    Image(systemName: "location.fill")
-                        .font(.body(12))
-                    Text("Maps")
-                        .font(.body(10, .bold))
-                }
-                .foregroundStyle(Color.textAccent)
+            VStack(spacing: Spacing.xxs) {
+                Image(systemName: "location.fill")
+                    .font(.body(12))
+                Text("Maps")
+                    .font(.body(10, .bold))
             }
-            .shrinkButton(shadow: .button, tint: .accent)
+            .foregroundStyle(Color.textAccent)
+            .shrinkPress(shadow: .button, tint: .accent) {
+                openMaps()
+            }
         }
         .modifier(DetailsBackground())
         .overlay(alignment: .topLeading) {
@@ -108,14 +106,12 @@ extension EventDetails {
     }
 
     private func flipButton(toBack: Bool) -> some View {
-        Button {
-            showBack = toBack
-        } label: {
-            Image(systemName: "info.circle")
-                .foregroundStyle(Color.textTertiary)
-                .font(.body(14, .medium))
-        }
-        .growButton()
+        Image(systemName: "info.circle")
+            .foregroundStyle(Color.textTertiary)
+            .font(.body(14, .medium))
+            .growPress {
+                showBack = toBack
+            }
     }
 }
 

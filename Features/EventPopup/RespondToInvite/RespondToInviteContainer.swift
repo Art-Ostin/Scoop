@@ -438,6 +438,7 @@ extension RespondToInviteContainer {
             .frame(height: 48)
             .capsuleStroke(lineWidth: 1, color: .borderStrong.opacity(actionsDimmed ? 0.4 : 1))
             .geometryGroup()
+            .contentShape(Rectangle()) //the whole frame taps
             .shrinkPress {respond(.decline, nil)}
             .eventZoomDragExclusion()
     }

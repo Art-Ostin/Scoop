@@ -68,16 +68,27 @@ struct TextFieldGeneric: View {
     @Binding var text: String
     @FocusState var isFocused: Bool
     let field: String
+    var keyboardWithSheet = false //Shown on a sheet: the keyboard is asked for as the sheet starts up, so the two rise together: see `keyboardWithSheet()`
+    var onDone: (() -> Void)? = nil //Set, the black Done stands over the keyboard while the field is focused, and runs this once it has resigned
     
     var body: some View {
+        if let onDone {
+            content.keyboardDoneButton(isFocused: $isFocused, hide: .dismiss, ridesKeyboard: keyboardWithSheet, onDone: onDone) //Here, not at the call site: Done only shows for the focus state the field itself is bound to. On a sheet it rides the keyboard up with it
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: Spacing.titleGap)  {
             SignUpTitle(text: field)
             UnderlinedTextField(text: $text, placeholder: "Type \(field) here")
                 .focused($isFocused)
+                .keyboardWithSheet(keyboardWithSheet, text: text)
         }
         .focusable()
         .padding(.horizontal)
-        .onAppear {isFocused = true}
+        .onAppear { isFocused = true }
         .frame(maxHeight: .infinity, alignment:.top)
         .padding(.top, Spacing.clearance)
         .padding(.horizontal)

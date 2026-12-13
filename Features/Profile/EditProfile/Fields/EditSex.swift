@@ -19,9 +19,11 @@ struct OnboardingSex: View {
 
 struct EditSex: View {
     @Bindable var vm: EditProfileViewModel
+    
     var selection: Binding<String> {
         Binding { vm.draft.sex} set: { vm.set(.sex, \.sex, to: $0)}
     }
+    
     var body: some View {
         GenericSex(isOnboarding: false, selectedOption: selection) {selection.wrappedValue = $0}
     }
@@ -39,11 +41,17 @@ struct GenericSex: View {
     @State private var keyPressToken = 0
     @State private var hasEditedThisSession = false
     @State private var showSaved: Bool = false
+    @State private var lastCustomSex = "" //The custom pill's word, kept once the sex is no longer custom: the pill wears it while it fades back into "Type my Sex"
+    @State private var keptCustomSex = "" //The custom sex to put back when "Type my Sex" is tapped again: kept through Male and Female, dropped by the bin. For this visit only
     private let options = ["Male", "Female", "Type my Sex"]
 
-    var customisedSex: Bool {
-        return !selectedOption.isEmpty && !options.contains(selectedOption)
+    var customisedSex: Bool { isCustom(selectedOption) }
+
+    private func isCustom(_ sex: String) -> Bool {
+        !sex.isEmpty && !options.contains(sex)
     }
+
+    private var customPillText: String { customisedSex ? selectedOption : lastCustomSex }
 
     var body: some View {
         
@@ -64,41 +72,60 @@ struct GenericSex: View {
                 }
                 
                 HStack(spacing: 0) {
-                    if customisedSex {
-                        SexOptionPill(gender: $selectedOption, editText: $showTypeSexField)
-                        Button { withAnimation(.transition) { selectedOption = ""} } label: {
-                            rubbishBin
-                        }
-                    } else {
+                    //Both pills stay mounted on the one footprint, so going between them is a dissolve in place: a morph, not a swap
+                    ZStack {
                         OptionPill(title: options[2], isSelected: selectedOption == options[2]) {
-                            selectedOption = ""
+                            selectedOption = keptCustomSex //Back with the word it had, when Male or Female only stood in for it. Empty the first time, and after the bin
                             showSaved = false
                             showTypeSexField = true
                         }
+                        .blurPop(visible: !customisedSex, scale: 1, show: .transition, hide: .transition)
+                        .accessibilityHidden(customisedSex)
+
+                        SexOptionPill(gender: customPillText, editText: $showTypeSexField)
+                            .blurPop(visible: customisedSex, scale: 1, show: .transition, hide: .transition)
+                            .accessibilityHidden(!customisedSex)
                     }
-                    if isOnboarding && customisedSex {
+
+                    rubbishBin
+                        .shrinkPress {
+                            withAnimation(.transition) {
+                                selectedOption = ""
+                            }
+                        }
+                        .blurPop(visible: customisedSex) //Mounted throughout, so it pops out whichever way the custom sex goes: the bin itself, or Male or Female
+                        .accessibilityHidden(!customisedSex)
+                        .frame(height: 44) //Geometry: the pills' height. The bin's own padding stands taller, and the row must not change height as it comes and goes
+
+                    if isOnboarding {
                         NextButton(isValid: true) {
                             onTap(selectedOption)
                         }
+                        .blurPop(visible: customisedSex) //Leaves with the bin, not a beat before it
+                        .accessibilityHidden(!customisedSex)
                     }
                 }
             }
         }
         .padding(.horizontal, Spacing.margin)
         .padding(.bottom, Spacing.lg)
+        .onChange(of: selectedOption, initial: true) { old, new in
+            if isCustom(new) {
+                lastCustomSex = new
+                keptCustomSex = new
+            } else {
+                if isCustom(old) { lastCustomSex = old }
+                if new.isEmpty { keptCustomSex = "" } //Male and Female leave it be; the bin, or the field cleared by hand, drops it
+            }
+        }
         .sheet(isPresented: $showTypeSexField) {
-            TextFieldGeneric(text: $selectedOption, field: "Your Gender")
+            TextFieldGeneric(text: $selectedOption, field: "Your Gender", keyboardWithSheet: true, onDone: { showTypeSexField = false }) //Done lowers the keyboard and closes the sheet: there is nothing else on it
                 .presentationBackground(Color.appCanvas)
                 .padding(.top, Spacing.xxl)
                 .overlay(alignment: .topTrailing) {
                     if showSaved {
                         SavedIcon(topPadding: 72, horizontalPadding: 36, isSettings: false)
                     }
-                    
-                }
-                .overlay(alignment: .top) {
-                    doneButton //Geometry: 96 is how much padding the text field has, then position done button 72 beneath
-                        .padding(.top, 396)
                 }
                 .onAppear {
                     hasEditedThisSession = false
@@ -108,6 +135,7 @@ struct GenericSex: View {
                     hasEditedThisSession = true
                     keyPressToken &+= 1
                 }
+            
                 .task(id: selectedOption) {
                     withAnimation(.toggle) { showSaved = false }
                     guard hasEditedThisSession else { return }
@@ -136,25 +164,6 @@ extension GenericSex {
             .padding(Spacing.sm)
             .contentShape(Circle())
     }
-    
-    private var doneButton: some View {
-        
-        Button {
-            showTypeSexField = false
-        } label: {
-            Text("Done")
-                .padding(.horizontal)
-                .padding(.vertical, Spacing.xs)
-                .font(.body(14, .bold))
-                .foregroundStyle(Color.accent)
-                .background(
-                    RoundedRectangle(cornerRadius: CornerRadius.sm)
-                        .fill(Color.appCanvas)
-                        .shadow(.button)
-                        .stroke(CornerRadius.sm, lineWidth: 1, color: .black)
-                )
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.horizontal, Spacing.xl)
-        }
-    }
 }
+
+

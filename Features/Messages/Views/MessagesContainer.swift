@@ -103,6 +103,7 @@ extension MessagesContainer {
         if let img = userProfileImages.first {
             SmallImage(image: img, size: 32, isCircle: true)
                 .matchedTransitionSource(id: "profile", in: profileZoom)
+                .contentShape(Rectangle()) //the whole frame taps
                 .shrinkPress {
                     editProfileVM = makeEditProfileVM()
                     showProfile = true
@@ -118,6 +119,7 @@ extension MessagesContainer {
             .foregroundStyle(Color.black)
             .frame(width: 22, height: 22)
             .background(Color.clear)
+            .contentShape(Rectangle()) //the whole frame taps
             .shrinkPress {
                 showSettings = true
             }
@@ -183,9 +185,12 @@ extension MessagesContainer {
 //3. components only used in this screen
 extension MessagesContainer {
     
-    //Any close, swipe or X, that leaves edits no save has landed offers them a save here
+    //A swipe away that leaves edits no save has landed offers them a save here. Cancel already asked inside the
+    //cover, so its Discard only has the uploads left to drop
     private func offerToSave() {
-        if editProfileVM?.hasUnsavedChanges == true { showSaveAlert = true }
+        guard let editProfileVM else { return }
+        if editProfileVM.didDiscard { editProfileVM.discardEdits() }
+        else if editProfileVM.hasUnsavedChanges { showSaveAlert = true }
     }
 
     //The cover is already gone, so the write runs behind the Messages screen; a failure drops the edits and their uploads

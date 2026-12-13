@@ -145,12 +145,10 @@ extension GenericLookingFor {
 
     //A row picks `lookingFor`; the box below is the separate free text, so neither overwrites the other
     private func selectionIcon(text: String) -> some View {
-        Button  {
-            lookingFor = text
-        } label: {
-            sectionLabel(text: text, isSelected: text == lookingFor)
-        }
-        .shrinkButton() //As the time cell these rows are drawn from: a wide card takes the subtle press
+        sectionLabel(text: text, isSelected: text == lookingFor)
+            .shrinkPress { //As the time cell these rows are drawn from: a wide card takes the subtle press
+                lookingFor = text
+            }
     }
     
     private func sectionLabel(text: String, isSelected: Bool) -> some View {
@@ -172,10 +170,10 @@ extension GenericLookingFor {
     private func selectedIcon(isSelected: Bool) -> some View {
         Color.clear //not a bare Circle(): a Shape used as a View fills with whatever foreground it inherits
             .frame(width: 20, height: 20)
-            .circleStroke(lineWidth: 1.2, color: isSelected ? Color.accent : Color.borderLight)
+            .circleStroke(lineWidth: 1.2, color: isSelected ? Color.blackFill : Color.borderLight)
             .overlay {
                 Circle()
-                    .fill(Color.accent)
+                    .fill(Color.blackFill)
                     .frame(width: 10, height: 10)
                     .scaleEffect(isSelected ? 1 : 0.30)
                     .opacity(isSelected ? 1 : 0)
@@ -201,6 +199,6 @@ extension GenericLookingFor {
                                 removal: .blurPop()))
                     }
                 }
-                .subtleShrinkPress(isEnabled: !isFocused) { isFocused = true } //Focused, it stands down: a tap places the caret, never shrinks the box
+                .press(.subtleShrink, shadow: nil, tint: .blackFill, isEnabled: !isFocused) { isFocused = true } //Focused, it stands down: a tap places the caret, never shrinks the box
         }
 }

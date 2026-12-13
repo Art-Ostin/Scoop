@@ -39,19 +39,17 @@ struct HistoryPlaceRow: View {
 
     var body: some View {
         if let place {
-            Button {
-                MapsRouter.openMaps(item: location.mapItem)
-            } label: {
-                Text(place)
-                    .font(.body(15, .regular))
-                    .foregroundStyle(Color.textAccent)
-                    .lineLimit(1)
-                    .padding(.top, Spacing.xs)
-                    .contentShape(Rectangle())
-            }
-            .shrinkButton() //Not shrinkPress: its raw DragGesture would claim the scroll's pan
-            .instantPressDelivery()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(place)
+                .font(.body(15, .regular))
+                .foregroundStyle(Color.textAccent)
+                .lineLimit(1)
+                .padding(.top, Spacing.xs)
+                .contentShape(Rectangle())
+                .shrinkPress {
+                    MapsRouter.openMaps(item: location.mapItem)
+                }
+                .instantPressDelivery()
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -140,13 +138,11 @@ struct HeaderRow: View {
     }
 
     private func infoButton(_ note: String) -> some View {
-        Button {
-            withAnimation(.expand) { showsNote.toggle() }
-        } label: {
-            SmallInfoIcon()
-                .expandHitArea()
-        }
-        .growButton()
-        .accessibilityLabel(note)
+        SmallInfoIcon()
+            .expandHitArea()
+            .growPress {
+                withAnimation(.expand) { showsNote.toggle() }
+            }
+            .accessibilityLabel(note)
     }
 }

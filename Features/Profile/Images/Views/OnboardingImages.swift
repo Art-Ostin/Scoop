@@ -18,6 +18,7 @@ struct OnboardingImages: View {
     //Local view state
     @State private var imageVM: ProfileImagesViewModel
     @State private var images: [UIImage?] = Array(repeating: nil, count: 6) //Keyed by tile, not by where it sits: a drag never moves these
+    @State private var sources: [Int: PhotoSource] = [:] //Originals of edited photos; never uploaded
     @State private var order: [Int] = Array(0..<6) //The tiles in screen order: what a drag rearranges, and the order Complete uploads in
     @State private var selectedImage: ImageSlot? = nil
     @State private var showSavingScreen: Bool = false
@@ -81,8 +82,9 @@ struct OnboardingImages: View {
                       selectionBehavior: .ordered, matching: .images)
         .onChange(of: pickerItems) { _, items in receive(items) }
         .fullScreenCover(item: $selectedImage) {localImage in
-            ProfileImageEditor(importedImage: localImage) { updatedImage in
+            ProfileImageEditor(importedImage: ImageSlot(index: localImage.index, image: localImage.image, source: sources[localImage.index])) { updatedImage in
                 images[updatedImage.index] = updatedImage.image
+                sources[updatedImage.index] = updatedImage.source
             }
             .environment(\.zoomDismiss, ZoomDismissAction(run: { selectedImage = nil })) //No zoom here: the editor's Save and Cancel close this cover instead
         }
