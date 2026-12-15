@@ -87,7 +87,7 @@ Features/<Name>/
   identity gradients in `MapCategory.swift`/`MapSearchView.swift` (data, not chrome). Need a
   new color? Add a token.
 - Fonts: only `Shared/Design/Fonts.swift` — `.font(.body(16, .medium))`, `.font(.title(26))`,
-  `.font(.numeral(20))` (SF figures that must match a UIKit system control, e.g. the wheel picker),
+  `.font(.numeral(20))` (SF figures that must match a UIKit system control, e.g. the wheel picker, or stand in for one — `DigitKeyboard`'s keys),
   and the `UIFont` variants. No `.font(.system(...))` in features.
 - Corners: only `CornerRadius` tokens from `Shared/Design/GeneralParameters.swift` — the 4pt
   scale (`xs/sm/md/lg/xl`), role aliases (`image`, `smallImage`), and measured system stand-ins

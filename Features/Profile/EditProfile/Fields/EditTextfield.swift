@@ -48,7 +48,7 @@ struct EditTextfield : View {
     
     var body: some View {
         TextFieldGeneric(text: selection, field: field.title)
-            .checkBeforePop(invalid: selection.wrappedValue.isEmpty, triggerAlert: $showEmptyAlert)
+            .checkBeforePop(invalid: field != .college && selection.wrappedValue.isEmpty, triggerAlert: $showEmptyAlert)
             .customAlertCard(
                 isPresented: $showEmptyAlert,
                 title: "Error",
@@ -70,7 +70,7 @@ struct TextFieldGeneric: View {
     let field: String
     var keyboardWithSheet = false //Shown on a sheet: the keyboard is asked for as the sheet starts up, so the two rise together: see `keyboardWithSheet()`
     var onDone: (() -> Void)? = nil //Set, the black Done stands over the keyboard while the field is focused, and runs this once it has resigned
-    
+
     var body: some View {
         if let onDone {
             content.keyboardDoneButton(isFocused: $isFocused, hide: .dismiss, ridesKeyboard: keyboardWithSheet, onDone: onDone) //Here, not at the call site: Done only shows for the focus state the field itself is bound to. On a sheet it rides the keyboard up with it
@@ -101,13 +101,14 @@ struct TextFieldGeneric: View {
 
 enum TextFieldOptions: CaseIterable {
     
-    case degree, hometown, name
+    case degree, hometown, name, college
     
     var title: String {
         switch self {
         case .degree: "Degree"
         case .hometown: "Hometown"
         case .name: "Name"
+        case .college: "College"
         }
     }
 
@@ -116,6 +117,7 @@ enum TextFieldOptions: CaseIterable {
         case .degree: .degree
         case .hometown: .hometown
         case .name: .name
+        case .college: .college
         }
     }
     
@@ -124,6 +126,7 @@ enum TextFieldOptions: CaseIterable {
         case .degree: \.degree
         case .hometown: \.hometown
         case .name: \.name
+        case .college: \.college
         }
     }
     

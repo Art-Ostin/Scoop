@@ -11,7 +11,7 @@ struct InvitesPlaceholder: View {
     var body: some View {
         VStack(spacing: Spacing.titleGap) {
             Text("Any invites received appear here")
-                .font(.title(20, .medium))
+                .font(.body(20, .medium))
                 .frame(maxWidth: .infinity, alignment: .center)
             
             Image("CoolGuys")

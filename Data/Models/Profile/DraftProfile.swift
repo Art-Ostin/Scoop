@@ -11,28 +11,26 @@ import FirebaseAuth
 struct DraftProfile: Codable {
     let id: String
     let email: String
-//    var university: University = 
+    var university = ""
     var sex = ""
     var attractedTo = ""
     var year = ""
     var height = ""
-    var interests: [String] = []
     var degree = ""
+    var isUndergrad = true
+    var dateOfBirth: Date? //nil until the Birthday step is answered
     var hometown = ""
     var nationality: [String] = []
     var lookingFor = ""
     var lookingForText = "" //Drafts saved before this field existed still decode
     var imagePath: [String] = []
     var imagePathURL: [String] = []
-    var drinking = ""
-    var smoking = ""
-    var marijuana = ""
-    var drugs = ""
     var prompt1 = PromptResponse(prompt: "", response: "")
-    var prompt2 = PromptResponse(prompt: "", response: "")
-    
+
     init(user: User) {
+        let email = user.email ?? ""
         self.id = user.uid
-        self.email = user.email ?? ""
+        self.email = email
+        self.university = University.with(email: email)?.id ?? "" //Read off the verified address, so every draft has it however it was made
     }
 }

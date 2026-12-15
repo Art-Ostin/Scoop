@@ -20,17 +20,25 @@ struct DetailsExtraInfo: View {
     var genderAndLanguagesCount: Int {
         p.sex.count + p.languages.joined().count
     }
-    
+
+    //The vices with an answer, in their fixed order. Each is optional, so any of the four can be missing — or all of them
+    private var vices: [(image: String, answer: String)] {
+        [("AlcoholIcon", p.drinking), ("CigaretteIcon", p.smoking), ("WeedIcon", p.marijuana), ("DrugsIcon", p.drugs)]
+            .filter { !$0.1.isEmpty }
+    }
+
     var body: some View {
-        
+
         VStack(alignment: .leading, spacing: Spacing.md) {
-            if vicesOnTwoLines {
-                twoLineVices
-            } else {
-                oneLineVice
+            if !vices.isEmpty {
+                if vicesOnTwoLines {
+                    twoLineVices
+                } else {
+                    oneLineVice
+                }
+                Divider().foregroundStyle(Color.border)
             }
-            Divider().foregroundStyle(Color.border)
-            
+
             if let favouriteSong = p.favouriteSong {
                     InfoItem(image: "MusicIcon", info: favouriteSong)
                     Divider().foregroundStyle(Color.border)
@@ -57,28 +65,28 @@ struct DetailsExtraInfo: View {
 
 extension DetailsExtraInfo {
     
+    //Two to a line, a divider between the lines: one line when only one or two are answered
     @ViewBuilder
     private var twoLineVices: some View {
-        HStack {
-            InfoItem(image: "AlcoholIcon", info: p.drinking)
-            Spacer()
-            InfoItem(image: "CigaretteIcon", info: p.smoking)
-        }
-        Divider().foregroundStyle(Color.border)
-        HStack {
-            InfoItem(image: "WeedIcon", info: p.marijuana)
-            Spacer()
-            InfoItem(image: "DrugsIcon",info: p.drugs)
+        let lineStarts = Array(stride(from: 0, to: vices.count, by: 2))
+        ForEach(lineStarts, id: \.self) { start in
+            if start > 0 { Divider().foregroundStyle(Color.border) }
+            HStack {
+                InfoItem(image: vices[start].image, info: vices[start].answer)
+                if start + 1 < vices.count {
+                    Spacer()
+                    InfoItem(image: vices[start + 1].image, info: vices[start + 1].answer)
+                }
+            }
         }
     }
-    
+
     private var oneLineVice: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Spacing.md) {
-                InfoItem(image: "AlcoholIcon", info: p.drinking)
-                InfoItem(image: "CigaretteIcon", info: p.smoking)
-                InfoItem(image: "WeedIcon", info: p.marijuana)
-                InfoItem(image: "DrugsIcon",info: p.drugs)
+                ForEach(vices, id: \.image) { vice in
+                    InfoItem(image: vice.image, info: vice.answer)
+                }
             }
         }
         .padding(.vertical, Spacing.sm) //Trick to expand the tap area of the view so scrolls easier

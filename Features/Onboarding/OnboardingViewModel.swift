@@ -16,6 +16,9 @@ import FirebaseAuth
     @ObservationIgnored private let session: Session
     @ObservationIgnored private let userRepo: UserRepository
 
+    //The photos step, which ends onboarding: the container's step list and both progress labels count up to it
+    static let lastStep = 10
+
     //Local state
     @ObservationIgnored private var canAdvance = true //Prevents quick double-tap advances
     var direction: TransitionDirection = .forward

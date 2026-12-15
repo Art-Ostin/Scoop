@@ -10,7 +10,7 @@ import UIKit
 
 //A full-screen cover that opens out of a circular photo and closes back into it: the pending invites lens
 //(`.eventZoom`'s `.circle` source) with a whole screen for its card. Underneath it is a real `fullScreenCover`,
-//presented without the system animation on a clear background (InstantKeyboard's `instantSlide` recipe), so the
+//presented without the system animation on a clear background, so the
 //screen it hosts keeps everything a cover gives it — its `dismiss()`, the keyboard, its own navigation — while
 //the flight runs inside.
 //

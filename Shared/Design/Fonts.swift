@@ -49,7 +49,8 @@ extension Font {
     }
 
     // SF numerals that must match a UIKit system control (the .wheel picker draws its own rows in SF);
-    // ModernEra beside them would read as two instruments. The day grid and the wheel share this.
+    // ModernEra beside them would read as two instruments. The day grid and the wheel share this,
+    // and so do DigitKeyboard's keys: they stand in for the system number pad, whose figures are SF.
     static func numeral(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight)
     }
@@ -82,5 +83,10 @@ extension UIFont {
     //The measuring twin of `Font.field`: a shrink-to-fit field lays its note out in this to pick the size
     static func field(_ size: CGFloat = 17) -> UIFont {
         .body(size, .regular)
+    }
+
+    //The measuring twin of `Font.numeral`: DigitKeyboard reads its figures' height off this to centre their ink
+    static func numeral(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {
+        .systemFont(ofSize: size, weight: weight)
     }
 }

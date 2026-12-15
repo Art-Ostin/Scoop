@@ -17,14 +17,15 @@ struct SignUpView: View {
     @State private var tabSelection: Int? = 0
 
     var body: some View {
-        VStack(spacing: Spacing.xxl){
+        VStack(spacing: Spacing.xxxl){
 
             titleSection
 
             VStack(spacing: Spacing.lg) {
                 tabSection
             }
-            VStack(spacing: Spacing.xs) {
+            
+            VStack(spacing: Spacing.md) {
                 ActionButton(text: "Login / Sign Up", hPadding: 24) { showSignUpSheet = true }
                 termsText
             }

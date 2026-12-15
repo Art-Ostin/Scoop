@@ -8,29 +8,6 @@
 import SwiftUI
 import SwiftUIFlowLayout
 
-struct OnboardingInterests: View {
-    //Injected
-    let vm: OnboardingViewModel
-
-    //Local view state
-    @State private var selected: [String] = []
-    
-
-    var body: some View {
-        GenericInterests(selected: $selected)
-            .nextButton(isValid: selected.count >= 6, padding: 120) {
-                vm.saveAndNextStep(kp: \.interests, to: selected)
-            }
-            .onAppear {
-                if let draft = vm.draftProfile {
-                    if !draft.interests.isEmpty {
-                        selected = draft.interests
-                    }
-                }
-            }
-    }
-}
-
 struct EditInterests: View {
     //Injected
     let vm: EditProfileViewModel
@@ -51,14 +28,17 @@ struct EditInterests: View {
         vm.set(.interests, \.interests, to: selected)
     }
     
+    //Interests are optional, so none is a valid answer; a started list still needs its six
+    private var isInvalid: Bool { !selected.isEmpty && selected.count < 6 }
+
     var body: some View {
         GenericInterests(selected: $selected)
-            .checkBeforePop(invalid: selected.count < 6, triggerAlert: $showEmptyAlert) { commit() } //At the TAP: the list behind is current before the pop starts
+            .checkBeforePop(invalid: isInvalid, triggerAlert: $showEmptyAlert) { commit() } //At the TAP: the list behind is current before the pop starts
             .onDisappear { commit() } //A net for exits that skip the back button; a second call writes nothing
             .customAlertCard(
                 isPresented: $showEmptyAlert,
                 title: "Error",
-                message: "Please select at least 6 interests",
+                message: "Please select at least 6 interests, or none",
                 onOK: {showEmptyAlert.toggle()}
             )
     }

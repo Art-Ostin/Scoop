@@ -22,22 +22,26 @@ import Combine
                 Text("Resend")
                     .font(.body(12, .bold))
                     .foregroundStyle(Color.accent)
-                    .onTapGesture {
+                    .growPress {
                         withAnimation(.transition) { self.timeRemaining = self.totalDuration }
                     }
+                    .transition(.blurReplace) //After growPress: the Button it returns is what leaves
             }
             else if timeRemaining > countdownDuration {
                 Image(systemName: "checkmark")
                     .font(.body(12, .bold))
                     .foregroundStyle(Color.successGreen)
+                    .transition(.blurReplace)
             }
             else {
                 Text("\(timeRemaining)")
+                    .font(.body(13, .bold))
+                    .transition(.blurReplace)
             }
         }
         .onReceive(timer) { [self] _ in
             if self.timeRemaining > 0 {
-                if timeRemaining == countdownDuration + 1 {
+                if timeRemaining == countdownDuration + 1 || timeRemaining == 1 { //The two ticks that swap a branch: the checkmark → 20, and 1 → Resend
                     withAnimation(.transition) {timeRemaining -= 1}
                 } else {
                     timeRemaining -= 1
@@ -77,17 +81,24 @@ struct VerifyEmailView: View {
 
     var body: some View {
         VStack(spacing: Spacing.lg) {
-            SignUpTitle(text: "Check Your email")
-
-            HStack(spacing: Spacing.xxl) {
+            
+            VStack(spacing: Spacing.xs) {
+                SignUpTitle(text: "Check Your email")
+                    .overlay(alignment: .trailing) {
+                        ui.resendEmail()
+                            .offset(x: -24)
+                            .offset(y: 2)
+                    }
+                
                 Text("\(vm.email)")
-                    .foregroundStyle(Color.textSecondary)
-                ui.resendEmail()
+                    .customCaption()
+                    .font(.body())
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(.body())
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Spacing.titleGap)
-
+            
+            
+            
             // Verifying holds until Session flips appState and RootView dismisses the sheet,
             // so the loading state covers the profile-load window for returning users.
             if vm.isVerifying {
@@ -102,13 +113,22 @@ struct VerifyEmailView: View {
                 }
             }
         }
-        .padding(.top, Spacing.xxl)
+        .padding(.top, EnterEmailView.titleTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity,  alignment: .top)
-        .padding(.horizontal)
+        .padding(.horizontal, Spacing.margin)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DigitKeyboard(text: $code, maxLength: 6)
+                .disabled(vm.isVerifying) //The code is with the server: nothing to type until it answers
+        }
+        .ignoresSafeArea(.container, edges: .top) //Measured from the sheet's top edge, as the email screen is: the back button's bar no longer pushes the title down
+        .ignoresSafeArea(.keyboard, edges: .bottom) //The email screen's keyboard leaves and returns across this push: the keypad holds the bottom and never rides it
         .background(Color.appCanvas)
         .animation(.transition, value: vm.isVerifying)
         .animation(.transition, value: vm.showError)
-        .flowNavigation(dismissDisabled: vm.isVerifying)
+        .sensoryFeedback(trigger: ui.timeRemaining) { old, new in //Here, not in resendEmail(): its Group hands a modifier to the branch being swapped out
+            old == 0 && new > 0 ? .impact(weight: .light) : nil //The tap on Resend only, never the countdown's ticks
+        }
+        .navigationBarBackButtonHidden() //Its back button is drawn over the stack by EnterEmailView: a sheet's bar cannot be lowered
         .onChange(of: code) {
             guard code.count == 6, !vm.isVerifying else { return }
             Task {
@@ -116,5 +136,6 @@ struct VerifyEmailView: View {
                 if !verified { code = "" }
             }
         }
+        .onDisappear { vm.showError = false }
     }
 }

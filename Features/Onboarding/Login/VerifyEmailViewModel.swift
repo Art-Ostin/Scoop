@@ -21,7 +21,9 @@ import FirebaseAuth
 
     //Login form state
     var username: String = ""
-    var email: String { "\(username)@mail.mcgill.ca" }
+    var universityName = "Cambridge" //Picked on the email screen
+    var university: University { University.all.first { $0.name == universityName } ?? .cambridge } //Looked up from the name: its domain completes the address, which is where the draft reads the university back from
+    var email: String { "\(username)@\(university.domain)" }
     var password: String = "HelloWorld"
     var isVerifying = false
     var showError = false
@@ -33,13 +35,6 @@ import FirebaseAuth
         self.userRepo = userRepo
     }
 
-    func isValid(email: String) -> Bool {
-        guard email.count > 4, let dotRange = email.range(of: ".") else {
-            return false
-        }
-        let suffix = email[dotRange.upperBound...]
-        return suffix.count >= 2
-    }
 
     func createAuthUser (email: String, password: String) async throws {
         let authData = try await authService.createAuthUser(email: email, password: password)
@@ -79,3 +74,14 @@ import FirebaseAuth
         return true
     }
 }
+
+
+/*
+ func isValid(email: String) -> Bool {
+     guard email.count > 4, let dotRange = email.range(of: ".") else {
+         return false
+     }
+     let suffix = email[dotRange.upperBound...]
+     return suffix.count >= 2
+ }
+ */

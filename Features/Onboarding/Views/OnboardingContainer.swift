@@ -20,19 +20,17 @@ struct OnboardingContainer: View {
     @ViewBuilder
     private var stepView: some View {
             switch vm.onboardingStep {
-            case 0: OnboardingSex(vm: vm)
-            case 1: OnboardingOption(vm: vm, field: .attractedTo)
-            case 2: OnboardingOption(vm: vm, field: .lookingFor)
-            case 3: OnboardingOption(vm: vm, field: .year)
-            case 4: OnboardingHeight(vm: vm)
-            case 5: OnboardingLifestyle(vm: vm)
-            case 6: OnboardingInterests(vm: vm)
-            case 7: OnboardingNationality(vm: vm)
-            case 8: OnboardingTextField(vm: vm, field: .hometown)
-            case 9: OnboardingTextField(vm: vm, field: .degree)
-            case 10: OnboardingPrompt(vm: vm, promptIndex: 0)
-            case 11: OnboardingPrompt(vm: vm, promptIndex: 1)
-            case 12: OnboardingImages(vm: vm, defaultsManager: vm.defaultManager, storageService: storage)
+            case 0: OnboardingBirthday(vm: vm)
+            case 1: OnboardingSex(vm: vm)
+            case 2: OnboardingOption(vm: vm, field: .attractedTo)
+            case 3: OnboardingOption(vm: vm, field: .lookingFor)
+            case 4: OnboardingStudyLevel(vm: vm)
+            case 5: OnboardingHeight(vm: vm)
+            case 6: OnboardingNationality(vm: vm)
+            case 7: OnboardingTextField(vm: vm, field: .hometown)
+            case 8: OnboardingTextField(vm: vm, field: .degree)
+            case 9: OnboardingPrompt(vm: vm)
+            case OnboardingViewModel.lastStep: OnboardingImages(vm: vm, defaultsManager: vm.defaultManager, storageService: storage)
             default: EmptyView()
         }
     }
@@ -82,7 +80,7 @@ extension OnboardingContainer {
     }
     
     private var onboardingStepTracker: some View {
-        Text("\(vm.onboardingStep)/\(12)")
+        Text("\(vm.onboardingStep)/\(OnboardingViewModel.lastStep)")
             .font(.body(12, .bold))
             .foregroundStyle(.accent)
             .opacity(showSaved ? 0 : 1)
@@ -120,7 +118,6 @@ extension OnboardingContainer {
         }
     }
 }
-
 
 extension ToolbarContent {
 

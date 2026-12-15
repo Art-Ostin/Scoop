@@ -23,23 +23,26 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
     var nationality: [String]
     var lookingFor: String
     var lookingForText: String
-    var university: University
+    var university: String //University.id
+    var college = "" //Only asked where University.hasColleges
     var degree: String
+    var isUndergrad: Bool
+    var dateOfBirth: Date
     var meetupPreferences: MeetupPreferences = MeetupPreferences(preferredActivities: [], preferredDays: [], dreamDate: "")
     
     //3. Extra Info
     var hometown: String
-    var interests: [String]
+    var interests: [String] = [] //Optional: sign-up never asks, Edit Profile adds them
     var languages: [String] = []
     var prompt1: PromptResponse
-    var prompt2: PromptResponse
+    var prompt2 = PromptResponse(prompt: "", response: "") //Optional, as prompt3 is: unanswered until its response is written
     var prompt3 = PromptResponse(prompt: "The dream date", response: "")
-    
+
     //4. Vices & Media
-    var drinking: String
-    var smoking: String
-    var marijuana: String
-    var drugs: String
+    var drinking = "" //The four vices are optional: empty until answered in Edit Profile
+    var smoking = ""
+    var marijuana = ""
+    var drugs = ""
     var favouriteMovie: String?
     var favouriteSong: String?
     var favouriteBook: String?
@@ -73,32 +76,35 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
         self.nationality = draft.nationality
         self.lookingFor = draft.lookingFor
         self.lookingForText = draft.lookingForText
+        self.university = draft.university
         self.degree = draft.degree
+        self.isUndergrad = draft.isUndergrad
+        self.dateOfBirth = draft.dateOfBirth ?? .now //Onboarding's first step sets it: the fallback is for a draft begun before that step existed
 
         self.hometown = draft.hometown
-        self.interests = draft.interests
         self.imagePath = draft.imagePath
         self.imagePathURL = draft.imagePathURL
 
-        self.drinking = draft.drinking
-        self.smoking = draft.smoking
-        self.marijuana = draft.marijuana
-        self.drugs = draft.drugs
-
         self.prompt1 = draft.prompt1
-        self.prompt2 = draft.prompt2
     }
 }
 
 //Firestore field names (used for update/query keys to avoid typos).
 extension UserProfile {
     enum Field: String {
-        case name, sex, attractedTo, year, height, interests, university, degree,
+        case name, sex, attractedTo, year, height, interests, university, college, degree, isUndergrad, dateOfBirth,
              meetupPreferences, hometown,
              nationality, lookingFor, lookingForText, imagePath, imagePathURL, drinking, smoking,
              marijuana, drugs, prompt1, prompt2, prompt3, languages,
              favouriteMovie, favouriteSong, favouriteBook,
              preferredYears, cancelCount, frozenUntil, blockedContext, isBlocked, rating, createdAt
+    }
+}
+
+//Derived, never saved
+extension UserProfile {
+    var age: Int {
+        Calendar.current.dateComponents([.year], from: dateOfBirth, to: .now).year ?? 0
     }
 }
 

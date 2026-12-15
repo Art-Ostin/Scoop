@@ -12,40 +12,21 @@ struct PromptResponse: Codable, Equatable  {
     var response: String
 }
 
+//Sign-up asks for the first prompt only: the other two are added from Edit Profile
 struct OnboardingPrompt: View {
     //Injected
     @Bindable var vm: OnboardingViewModel
-    let promptIndex: Int
 
     //Local view state
     @State private var prompt = PromptResponse(prompt: "", response: "")
 
-    private var key: UserProfile.Field {
-        [.prompt1, .prompt2, .prompt3] [promptIndex]
-    }
-    private var keyPath: WritableKeyPath<DraftProfile, PromptResponse> {
-        [\DraftProfile.prompt1, \DraftProfile.prompt2] [promptIndex]
-    }
-
     var body: some View {
-        PromptGeneric(prompt: $prompt, promptIndex: promptIndex)
+        PromptGeneric(prompt: $prompt, promptIndex: 0)
             .nextButton(isValid: prompt.response.count > 3, padding: 24) {
-                vm.saveAndNextStep(kp: keyPath, to: prompt)
+                vm.saveAndNextStep(kp: \.prompt1, to: prompt)
             }
             .onAppear {
-                if let draft = vm.draftProfile {
-                    if promptIndex == 0 {
-                        if !draft.prompt1.response.isEmpty {
-                            prompt.prompt = draft.prompt1.prompt
-                            prompt.response = draft.prompt1.response
-                        }
-                    } else if promptIndex == 1 {
-                        if !draft.prompt2.response.isEmpty {
-                            prompt.prompt = draft.prompt2.prompt
-                            prompt.response = draft.prompt2.response
-                        }
-                    }
-                }
+                if let draft = vm.draftProfile, !draft.prompt1.response.isEmpty { prompt = draft.prompt1 }
             }
     }
 }
@@ -71,9 +52,9 @@ struct EditPrompt: View {
         }
     }
     
-    //Prompts 1 and 2 can't be left empty
+    //Only Prompt 1 can't be left empty: it is the one sign-up asks for
     private var isInvalid: Bool {
-        (promptIndex == 0 || promptIndex == 1) && prompt.wrappedValue.response.isEmpty
+        promptIndex == 0 && prompt.wrappedValue.response.isEmpty
     }
 
     //The keyboard's Done. Asked of the draft at the press, not of the back button's guard: that still holds the

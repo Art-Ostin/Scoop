@@ -6,6 +6,8 @@
 
 import SwiftUI
 
+//Add field if its university has a college.
+
 struct CoreInfo: View {
 
     //Injected
@@ -13,13 +15,19 @@ struct CoreInfo: View {
 
     private var items: [EditPreview] {
         let u = vm.draft
-        return [
+        //"24 · Postgrad", "21 · 2nd Year": the age is fixed and the rest is the editor's, which notes the age under its title
+        let ageAndYear = [String(u.age), u.year].filter { !$0.isEmpty }.joined(separator: " · ")
+        var items = [
             EditPreview(title: "Name", response: [u.name], route: .textField(.name)),
             EditPreview(title: "Sex", response: [u.sex], route: .sex),
-            EditPreview(title: "Year", response: [u.year], route: .option(.year)),
+            EditPreview(title: "Age", response: [ageAndYear], route: .studyLevel),
             EditPreview(title: "Height", response: [u.height], route: .height),
             EditPreview(title: "Nationality", response: [u.nationality.joined(separator: "  ")], route: .nationality)
         ]
+        if University.with(id: u.university).hasColleges {
+            items.insert(EditPreview(title: "College", response: [u.college], route: .textField(.college)), at: 1) //Under Name
+        }
+        return items
     }
 
     var body: some View {
@@ -41,8 +49,6 @@ struct ExtraInfo: View {
     private var items: [EditPreview] {
         let u = vm.draft
 
-        //Movie, song, book with a middle dot between them, longest answer first: all three, then two and "+1", then one and "+2".
-        //The row shows the first that fits its line, so a title is never cut short while a whole one would fit
         let media = [u.favouriteMovie, u.favouriteSong, u.favouriteBook].compactMap { $0 }
         let mediaAnswers = media.indices.reversed().map { last in
             media[...last].joined(separator: " · ") + (last < media.count - 1 ? " +\(media.count - 1 - last)" : "")

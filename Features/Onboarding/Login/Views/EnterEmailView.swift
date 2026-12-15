@@ -8,8 +8,6 @@ import Foundation
 import SwiftUI
 
 struct EnterEmailView: View {
-    @Environment(\.dismiss) private var dismiss
-    
     //Injected
     @State var vm: VerifyEmailViewModel
 
@@ -17,116 +15,145 @@ struct EnterEmailView: View {
     @State private var showVerification: Bool = false
     @State private var isFocused = true
     @State private var isDismissing = false
+    @State private var showUniSelectorView = false
 
     init(vm: VerifyEmailViewModel) { self._vm = State(initialValue: vm)}
     
     var body: some View {
         NavigationStack {
-            VStack(spacing: 72) {
-                SignUpTitle(text: "McGill Email")
+            VStack(spacing: Spacing.xxxl) {
+                SignUpTitle(text: "University Email")
                 enterEmailSection
             }
-            .padding(.horizontal, 24)
-            .onAppear {
-                guard !showVerification else { return }
-                activateKeyboard()
-            }
+            .padding(.horizontal, 28)
             .frame(maxHeight: .infinity, alignment:.top)
-            .padding(.top, 96)
-            .background(Color(red: 1, green: 1, blue: 0.98))
-            .navigationDestination(isPresented: $showVerification, destination: {VerifyEmailView(vm: vm)})
-            .sheetKeyboardOverlap(
-                isFocused: $isFocused,
-                isDismissing: $isDismissing
-            ) {
-                newNextButton
+            .padding(.top, Self.titleTop)
+            .ignoresSafeArea(.container, edges: .top) //Measured from the sheet's top edge on both screens of this stack
+            .background(Color.appCanvas)
+            .navigationDestination(isPresented: $showVerification) {
+                VerifyEmailView(vm: vm)
+                    .onDisappear { if !showVerification { activateKeyboard() } } //Back has landed: asked any earlier, the keyboard slides in sideways with the pop
             }
-            .overlay(alignment: .topTrailing) { dismissButton}
+            .sheetKeyboardOverlap(isFocused: $isFocused, isDismissing: $isDismissing) {
+                nextButton
+            }
+            .fullScreenCover(isPresented: $showUniSelectorView) {
+                SelectUniView(selectedUni: $vm.universityName)
+            }
         }
+        .overlay(alignment: .topLeading) { backButton }
         .onDisappear { dismissKeyboard() }
         .interactiveDismissDisabled(vm.isVerifying)
     }
 }
 
-
 extension EnterEmailView {
     
+    private var isValid: Bool { vm.username.count > 3 }
+
+    //The code screen's back button, drawn over the stack and not in its bar: a sheet pins its bar 16pt under its top edge, and
+    //this one sits 12 lower. It holds its place and pops in while the screens slide beneath, as the bar's own button did
+    private var backButton: some View {
+        DismissButton(type: .back, action: { showVerification = false }, wearsToolbarGlyph: true)
+            .disabled(vm.isVerifying)
+            .blurPop(visible: showVerification)
+            .accessibilityHidden(!showVerification)
+            .padding(.leading, Spacing.md)
+            .padding(.top, Spacing.md + Spacing.sm) //The bar's own 16, and 12 lower
+    }
+
     private var nextButton: some View {
-        WideActionButton(text: "Send Code", isActive: vm.isValid(email: vm.username)) {
+        NextButton(isValid: isValid) {
             openVerification()
         }
-        .padding(.bottom, 16)
-        .padding(.horizontal)
+        .padding(.horizontal, Spacing.margin)
+        .padding(.bottom, Spacing.md)
     }
-    
-    private var newNextButton: some View {
-        NextButton(isValid: vm.isValid(email: vm.username)) {
-            openVerification()
-        }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-    }
-    
-    
-    private var dismissButton: some View {
-        Image(systemName: "xmark")
-            .font(.body(12, .bold))
-            .foregroundStyle(Color.textTertiary.opacity(0.5))
-            .frame(width: 30, height: 30)
-            .background(Color(red: 0.95, green: 0.94, blue: 0.95), in: Circle())
-            .padding()
-            .scaleEffect(0.9)
-            .padding(.top, 12)
-            .growPress {
-                dismissKeyboard()
-                dismiss()
-            }
-    }
-    
+
+    //Two rules on one row: the name typed on the first, the chosen university's domain on the second
     private var enterEmailSection: some View {
-        let fieldHeight: CGFloat = 48
-        let fieldFont = UIFont.body(17, .medium)
-        let vInset = (fieldHeight - fieldFont.lineHeight) / 2   //Geometry: centers one text line in the field
-        return InstantKeyboardField(
-            text: $vm.username,
-            font: fieldFont,
-            textContainerInset: .init(top: vInset, left: Spacing.md, bottom: vInset, right: Spacing.md),
-            isFocused: $isFocused
-        )
-            .frame(maxWidth: .infinity)
-            .frame(height: fieldHeight)
-            .background(Color(red: 0.97, green: 0.97, blue: 0.96), in: .rect(cornerRadius: CornerRadius.sm))
-            .overlay(alignment: .leading) { if vm.username.isEmpty { placeholder}}
-            .overlay(alignment: .trailing) {emailSection}
-            .textInputAutocapitalization(.never)
-            .disableAutocorrection(true)
-            .tint(.blue)
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .bottom, spacing: Spacing.sm) {
+                usernameField
+                domainLabel
+            }
             .kerning(0.5)
             .sheetKeyboardOverlapTarget()
-    }
-    
-    private var placeholder: some View {
-        Text("firstname.lastname")
-            .font(.body(17, .medium))
-            .foregroundColor(Color(red: 0.75, green: 0.75, blue: 0.75))
-            .padding(.leading, Spacing.md)
-    }
-    
-    private var emailSection: some View {
-        HStack {
-            Text("@mail.mcgill.ca")
-                .font(.body(17, .medium))
-                .foregroundColor(Color(red: 0.75, green: 0.75, blue: 0.75))
-                .scaleEffect(0.8, anchor: .trailing)
-            
-            Image(systemName: "chevron.down")
-                .font(.body(12, .bold))
-                .foregroundColor(Color(red: 0.2, green: 0.2, blue: 0.2))
+
+            codeNote
         }
-        .padding(.trailing, Spacing.md)
     }
-    
-    
+
+    //Starts under the name's rule, a step quieter than `customCaption`
+    private var codeNote: some View {
+        Text("You'll receive a confirmation code")
+            .font(.body(12, .italic))
+            .foregroundStyle(Color.textPlaceholder)
+    }
+
+    private var usernameField: some View {
+        let tapHeight: CGFloat = 44 //Geometry: min tap target
+        let topInset = tapHeight - Self.fieldFont.lineHeight - Self.ruleGap //Geometry: sits the one text line on the rule
+        return InstantKeyboardField(
+            text: $vm.username,
+            allowsNewlines: false, //One line: Return reads as a tick
+            font: Self.fieldFont,
+            textContainerInset: .init(top: topInset, left: 0, bottom: Self.ruleGap, right: 0),
+            isFocused: $isFocused,
+            autocapitalization: .none,
+            autocorrection: .no, //A corrected name comes back capitalised
+            onReturn: { if isValid { openVerification() } } //The keyboard's tick is the Next arrow: it waits for a full name too
+        )
+            .frame(maxWidth: .infinity)
+            .frame(height: tapHeight)
+            .overlay(alignment: .bottomLeading) { if vm.username.isEmpty { placeholder } }
+            .overlay(alignment: .bottom) { rule }
+            .padding(.top, -topInset) //Geometry: hit-area expansion — the row lays out as tall as its text and rule, the field keeps 44pt to tap
+            .tint(.blue)
+    }
+
+    private var placeholder: some View {
+        Text(vm.university.emailPlaceholder)
+            .font(.body(17, .medium))
+            .foregroundStyle(Color.textPlaceholder)
+            .lineLimit(1)
+            .padding(.bottom, Self.ruleGap)
+            .allowsHitTesting(false)
+    }
+
+    private var domainLabel: some View {
+        let baselineDrop = Self.fieldFont.descender - Self.domainFont.descender //Geometry: the smaller type lands on the name's baseline
+        return Button {
+            showUniSelectorView = true
+        } label: {
+            HStack(spacing: Spacing.xs) {
+                Text("@\(vm.university.domain)")
+                    .font(.body(17, .medium))
+                    .foregroundStyle(Color.textPlaceholder)
+
+                Image(systemName: "chevron.down")
+                    .font(.body(12, .bold))
+                    .foregroundStyle(Color.textPrimary)
+            }
+            .fixedSize()
+            .padding(.bottom, Self.ruleGap - baselineDrop)
+            .overlay(alignment: .bottom) { rule }
+            .contentShape(.rect) //The gaps between the text, chevron and rule take the tap too
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var rule: some View {
+        Rectangle()
+            .fill(Color.border)
+            .frame(height: 1) //Geometry: one physical pixel, as the light divider
+    }
+
+    static let titleTop = Spacing.xxl + Spacing.clearance //Sheet top → title. The code screen pushed over this one reads the same value, so the title holds its place
+    private static let fieldFont = UIFont.body(17, .medium)
+    private static let domainFont = UIFont.body(17, .medium)
+    private static let ruleGap = Spacing.xs //text ↔ the rule it sits on
+
     private func activateKeyboard() {
         isDismissing = false
         isFocused = true

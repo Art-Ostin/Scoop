@@ -16,6 +16,7 @@ enum EditProfileRoute: Hashable {
     case textField(TextFieldOptions)
     case languages
     case option(OptionField)
+    case studyLevel
     case height
     case nationality
     case lifestyle
@@ -81,7 +82,7 @@ extension EditProfileContainer {
                     .mask { Rectangle().ignoresSafeArea(edges: .vertical) } //Fixes bug
                     .navigationDestination(for: EditProfileRoute.self, destination: destination)
             }
-        }
+        } 
         .environment(ZoomPresentationHost?.none)
         .ignoresSafeArea()
         .transition(.move(edge: .trailing))
@@ -252,6 +253,7 @@ extension EditProfileContainer {
             case .dreamDate:             EditIdealMeetup(vm: vm, focusDreamDate: true)
             case .lookingFor:            EditLookingFor(vm: vm)
             case .sex:                   EditSex(vm: vm)
+            case .studyLevel:            EditStudyLevel(vm: vm)
             }
         }
         .navigationBarBackButtonHidden(true)

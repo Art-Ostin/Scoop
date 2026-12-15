@@ -7,39 +7,6 @@
 
 import SwiftUI
 
-struct OnboardingLifestyle: View {
-    
-    @Bindable var vm: OnboardingViewModel
-    
-    @State private var drinking: String?
-    @State private var smoking: String?
-    @State private var marijuana: String?
-    @State private var drugs: String?
-    
-    var body: some View {
-        GenericLifestyle(drinking: $drinking, smoking: $smoking, marijuana: $marijuana, drugs: $drugs)
-            .onChange(of: drinking) {saveIfComplete()}
-            .onChange(of: smoking) { saveIfComplete()}
-            .onChange(of: marijuana) {saveIfComplete()}
-            .onChange(of: drugs) {saveIfComplete()}
-            .frame(maxHeight: .infinity)
-            .background(Color.appCanvas)
-    }
-    
-    private func saveIfComplete() {
-        guard
-            let d = drinking,
-            let s = smoking,
-            let m = marijuana,
-            let g = drugs
-        else { return }
-        vm.saveAndNextStep(kp: \.drinking, to: d, updateOnly: true)
-        vm.saveAndNextStep(kp: \.smoking, to: s, updateOnly: true)
-        vm.saveAndNextStep(kp: \.marijuana, to: m, updateOnly: true)
-        vm.saveAndNextStep(kp: \.drugs, to: g)
-    }
-}
-
 struct EditLifestyle: View {
     
     @Bindable var vm: EditProfileViewModel

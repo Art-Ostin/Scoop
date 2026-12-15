@@ -60,7 +60,13 @@ import SwiftUI
 
     func setPrompt(_ key: UserProfile.Field, _ kp: WritableKeyPath<UserProfile, PromptResponse>, to value: PromptResponse) {
         draft[keyPath: kp] = value
-        updatedFields[key] = ["prompt": value.prompt, "response": value.response]
+        //Unanswered before and still unanswered: the question the editor picks for an empty prompt as it opens is not an edit
+        let stored = user[keyPath: kp]
+        if value == stored || (value.response.isEmpty && stored.response.isEmpty) {
+            updatedFields.removeValue(forKey: key)
+        } else {
+            updatedFields[key] = ["prompt": value.prompt, "response": value.response]
+        }
     }
     
     func setMeetupPreferences(_ value: MeetupPreferences) {

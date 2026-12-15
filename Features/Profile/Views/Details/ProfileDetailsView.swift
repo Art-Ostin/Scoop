@@ -21,8 +21,8 @@ struct ProfileDetailsView: View {
             eventInvite
             DetailsSection(color: keyInfoStrokeColour, title: "About") {UserKeyInfo(p: p)}
             PromptView(prompt: p.prompt1)
-            profileInterests
-            PromptView(prompt: p.prompt2)
+            if !p.interests.isEmpty {profileInterests} //Optional, as the second and third prompts are: a section with no answer is left out
+            if !p.prompt2.response.isEmpty {PromptView(prompt: p.prompt2)}
             DetailsSection(title: "Extra", adaptivePadding: true) {DetailsExtraInfo(p: p)}
             if !p.prompt3.response.isEmpty {PromptView(prompt: p.prompt3)}
         }

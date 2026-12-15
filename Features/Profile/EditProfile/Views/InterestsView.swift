@@ -28,11 +28,18 @@ struct InterestsView: View {
         Section {
             VStack(alignment: .leading, spacing: Spacing.md) {
                 header
-                FlowLayout(mode: .scrollable, items: interests, itemSpacing: Spacing.xs) { activity in
-                    activityTag(activity)
+                if interests.isEmpty {
+                    //Optional, so the box can be empty: the invitation Meetup Preferences shows when it is
+                    Text("Add your interests")
+                        .font(.body(14))
+                        .foregroundStyle(Color.textAccent)
+                } else {
+                    FlowLayout(mode: .scrollable, items: interests, itemSpacing: Spacing.xs) { activity in
+                        activityTag(activity)
+                    }
+                    .padding(-Spacing.xs) //Geometry: negates FlowLayout's itemSpacing padding round every tag
+                    .padding(.horizontal, -3) //Optical illusion makes it more aligned even though more out as circle
                 }
-                .padding(-Spacing.xs) //Geometry: negates FlowLayout's itemSpacing padding round every tag
-                .padding(.horizontal, -3) //Optical illusion makes it more aligned even though more out as circle
             }
             .editProfileShrinkPress(.interests, wholeBox: true) //The whole box is the button and shrinks as one; the link is hidden, so no chevron
             .listRowSeparator(.hidden)
@@ -61,7 +68,7 @@ extension InterestsView {
                 .font(.body(.medium)) //The row titles' weight (ListItem)
                 .foregroundStyle(Color.textPrimary)
             Spacer()
-            Image("EditGray")
+            Image(interests.isEmpty ? "EditButton" : "EditGray") //The accent pencil while there is nothing to edit yet, as on Meetup Preferences
                 .accessibilityHidden(true)
                 .offset(y: -1.5) //Vertically lines up better
             
