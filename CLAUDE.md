@@ -133,7 +133,8 @@ Features/<Name>/
   values reverting to placeholders), `.expand` (disclosure / height reveals),
   `.present`/`.dismiss` (overlays, menus, cards
   in/out), `.move` (position settles: scroll, drag-release, layout shifts, list
-  insert/remove), `.quick` (sub-`.toggle` micro-feedback: near-instant dims, per-tick
+  insert/remove), `.pageSlide` (a whole page sliding off for the next, or back — onboarding's steps; eased, not
+  sprung, so a tapped option pill is seen before it leaves), `.quick` (sub-`.toggle` micro-feedback: near-instant dims, per-tick
   updates), `.vanish` (~20ms: a control leaving with the tap that ended its job — the note's Done; a fade, never a cut), `.handOff` (a flown copy dissolving over the identical view it just landed on), `.keyboard` (content riding the system keyboard in or out — the keyboard's own spring, measured; everything a focus moves leaves in ONE transaction on it, and it never bounces), `.followThroughRise`/`.followThroughSettle` (what a `.keyboard` ride carries landing a few points past its place and easing back — a pair driving one 0 → 1 → 0 value, the settle issued from the rise's completion), `.sprout`/`.tuck` (chrome springing out of the control that owns it and back in — the one pair that overshoots on purpose; drive a single progress with it and pose every piece from that value), `.breathe` (something held swelling and falling until it is let go — the lifted photo; the one role that repeats, ended by writing the value home under another role). Call sites read `.animation(.toggle, value:)` / `withAnimation(.move) { }`.
   Spring-first (`.smooth`/`.snappy`/`.bouncy`); a role is retuned once, here. A bare
   `withAnimation { }`, an inline `.easeInOut(0.2)`/`.spring(response:…)` at a call site, or
@@ -158,7 +159,9 @@ Features/<Name>/
   toolbar avatar (→ EditProfile) keeps the native `.zoom` transition by choice — don't port it to `.lensCover`. A source in a toolbar item passes `inToolbarPlatter: true`: a close hides iOS 26's glass platter around it (`PlatterView.isHidden`, instant both ways) and lands the photo wearing a rim grown to that glass. Chat hides the tab bar
   path-based on its container.
 - Keep `ZoomPresentationLayer` mounted beside the `TabView` and inject its
-  `ZoomPresentationHost`; otherwise profile presentations fall back inside their tab.
+  `ZoomPresentationHost`; otherwise profile presentations fall back inside their tab. Onboarding mounts its own pair over
+  its `NavigationStack`, for the photos step's editor. The environment and the toolbar's visibility don't cross into a
+  `ZoomNavigationStack`, and an `.onAppear` in one runs again as it leaves: such things stay outside it.
 - A card that is an Edit Profile List row and pushes an editor presses through `.editProfileShrinkPress(route)`
   (`EditProfileShrinkPress.swift`) in place of `.editorLink(route)`: the row cell's own highlight, drawn by Core
   Animation on the cell's content. Never a SwiftUI gesture on the row (it stops pushing), a Button that writes the
@@ -168,13 +171,29 @@ Features/<Name>/
   layer's clip, so the scale rides the cell's own `transform` as animations only — a model write there is reset by
   the List's next layout pass. The press follows the row, so boxes that shrink one at a time are one row each (the
   three prompt cards), their insets sharing out the gap between them.
+- In Edit Profile **cards shrink, rows light up**. A `ListItem` row (Core, Extra, Preferences) wears a rounded `.fillGray`
+  highlight, 4pt inside the white box, in place of the List's own square gray (`.listRowBackground(Color.white)` silences
+  that). The press is read off the cell's `isHighlighted`, never a gesture on the row. The row under an open editor is
+  `\.openEditor`, from the container's path and not the cell's `isSelected`, which the List drops milliseconds after a tap.
+  It clears from a `.task(id:)` on the list because the path empties while the list is off screen, where a fade is skipped.
+- The **editors that open on a keyboard** (Name, College, Degree, Hometown, Media, Languages, the prompts) slide in with it on
+  them and leave with it, live (`Shared/Utilities/KeyboardPush.swift`). It takes three things: the row wears
+  `.keyboardPushRow(text:)`, a recognizer on the cell that keeps the lift from the List until the keyboard is up out of sight
+  (`EditProfileRoute.typedText(in:)` says which rows); the field is a `KeyboardPushField`, never a focused `TextField`, as a
+  keyboard asked for, or passed to another field, during a push comes as UIKit's late, dark picture; and the pushed screen wears
+  `.keyboardPushPage()`, which the container gives them all. What the keyboard's window shows is lent to the page while it
+  slides. Don't slide that window beside the page instead: the two are drawn on different clocks. The list and the container
+  ignore the keyboard, which is up before the page is. `@FocusState` can't see these fields: several on one screen take
+  `takesFocus:`. Return goes back to the list from the prompts, Name, College, Degree and Hometown, and its key is a ✓; Media and
+  Languages keep the plain key, which closes the keyboard. The key is drawn before the page is there, so the field's `onReturn:`
+  and the row's `kind: .doneLine` go together.
 - `CustomMenu` content/footer renders in a separate UIWindow: it must be its own `View` struct,
   or `@Environment(\.customMenuDismiss)` silently no-ops.
 - Photo grids reorder through `Shared/Modifiers/ReorderableGrid.swift`: `.reorderableGrid` on the grid and
   `.reorderableCell` on each cell, with the ForEach keyed by the same ids. The lift is a UIKit recognizer
-  (`ReorderLiftRecognizer`: a still hold, or at once on a drag heading sideways; up or down first is the scroll's) on
-  purpose — every SwiftUI LongPress/Drag pairing starves the List's pan or lets the cell's Button fire after the
-  drop. A grid inside a List row puts `.reorderLiftLayer()` on the List, because the row clips the lifted photo.
+  (`ReorderLiftRecognizer`: a still hold, or at once on a drag heading sideways; up or down first is the scroll's, and
+  lifts too where nothing scrolls, as in onboarding) on purpose — every SwiftUI LongPress/Drag pairing starves the
+  List's pan or lets the cell's Button fire after the drop. A grid inside a List row puts `.reorderLiftLayer()` on the List, because the row clips the lifted photo.
 
 ## Naming
 

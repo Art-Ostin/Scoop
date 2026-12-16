@@ -29,7 +29,7 @@ struct EnterEmailView: View {
             .frame(maxHeight: .infinity, alignment:.top)
             .padding(.top, Self.titleTop)
             .ignoresSafeArea(.container, edges: .top) //Measured from the sheet's top edge on both screens of this stack
-            .background(Color.appCanvas)
+            .background(Color.appCanvas.ignoresSafeArea()) //A bare color stops at the keyboard, and white shows round its corners
             .navigationDestination(isPresented: $showVerification) {
                 VerifyEmailView(vm: vm)
                     .onDisappear { if !showVerification { activateKeyboard() } } //Back has landed: asked any earlier, the keyboard slides in sideways with the pop
@@ -109,7 +109,6 @@ extension EnterEmailView {
             .overlay(alignment: .bottomLeading) { if vm.username.isEmpty { placeholder } }
             .overlay(alignment: .bottom) { rule }
             .padding(.top, -topInset) //Geometry: hit-area expansion — the row lays out as tall as its text and rule, the field keeps 44pt to tap
-            .tint(.blue)
     }
 
     private var placeholder: some View {

@@ -1,5 +1,5 @@
 //
-//  NewOnboardingContainer.swift
+//  OnboardingContainer.swift
 //  Scoop
 //
 //  Created by Art Ostin on 28/07/2025.
@@ -11,11 +11,13 @@ struct OnboardingContainer: View {
     
     //Injected
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppDependencies.self) private var dep
     let vm: OnboardingViewModel
     let storage: StorageServicing
 
     //Local view state
-    @State private var showSaved: Bool = false
+    @State private var photoZoom = ZoomPresentationHost() //Where a tapped photo's editor opens: over the navigation bar
+    @State private var isCreatingProfile = false //The photos step's loading screen is up
 
     @ViewBuilder
     private var stepView: some View {
@@ -30,7 +32,7 @@ struct OnboardingContainer: View {
             case 7: OnboardingTextField(vm: vm, field: .hometown)
             case 8: OnboardingTextField(vm: vm, field: .degree)
             case 9: OnboardingPrompt(vm: vm)
-            case OnboardingViewModel.lastStep: OnboardingImages(vm: vm, defaultsManager: vm.defaultManager, storageService: storage)
+            case OnboardingViewModel.lastStep: photosStep
             default: EmptyView()
         }
     }
@@ -39,36 +41,57 @@ struct OnboardingContainer: View {
         NavigationStack {
             ZStack(alignment: .topLeading) {
                 stepView
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {dismissButton}
-                        ToolbarItem(placement: .topBarLeading) {if vm.onboardingStep > 0 {backButton}}
-                        ToolbarItem(placement: .principal) {saveAndStepMarker}
-                        .hideSharedBackgroundIfAvailable()
-                    }
+                    .geometryGroup() //Slides the step as one piece: without it a tapped pill slides on its button's own animation and trails the page
                     .transition(vm.transitionStep)
-                    .animation(.easeInOut(duration: 0.3), value: showSaved)
-                    .onChange(of: vm.onboardingStep) { oldValue, newValue in
-                        flashSavedIndicator(oldValue, newValue)
-                    }
+            }
+            .overlay { Color.clear.contentShape(Rectangle()).allowsHitTesting(!vm.canAdvance) } //A leaving step still takes taps: a second one would turn a pill black that isn't the one saved. Covered, not disabled: turning hit testing off takes the keyboard from a focused field
+            .background { Color.appCanvas.ignoresSafeArea() } //This cover is see-through where a step doesn't paint: a keyboard dropping mid-slide would show the home tab bar
+            .toolbar { //Outside the step's switch, so the count outlives each step and has a last value to roll from
+                ToolbarItem(placement: .topBarTrailing) {dismissButton}
+                ToolbarItem(placement: .topBarLeading) {if vm.onboardingStep > 0 {backButton}}
+                ToolbarItem(placement: .principal) {saveAndStepMarker}
+                .hideSharedBackgroundIfAvailable()
             }
             .navigationBarTitleDisplayMode(.inline) //Fixes Bug: decreases the top container pushing all the content down
             
         }
+        .overlay { ZoomPresentationLayer(host: photoZoom).ignoresSafeArea() }
+        .environment(photoZoom)
     }
 }
 
+//The photos step
+extension OnboardingContainer {
+
+    //In a zoom host, so a tapped photo grows into its editor and lands back in its cell, as in Edit Profile. The host
+    //cuts its content off from this screen: the dependencies and the bar's visibility have to be passed across by hand
+    private var photosStep: some View {
+        ZoomNavigationStack {
+            OnboardingImages(vm: vm, defaultsManager: vm.defaultManager, storageService: storage,
+                             showSavingScreen: $isCreatingProfile)
+                .environment(dep)
+        }
+        .ignoresSafeArea()
+        .toolbar(isCreatingProfile ? .hidden : .visible, for: .navigationBar)
+        .onAppear { InstantKeyboard.dismiss() } //Left alone, the prompt's field holds the keyboard until it has slid off. Not inside the host, where it runs again as the step leaves and closes the keyboard on the way back
+    }
+}
 
 extension OnboardingContainer {
     
     private var saveAndStepMarker: some View {
         ZStack {
-            onboardingStepTracker
-            saveButton
+            savedLabel.hidden() //Holds the width, so the swap never resizes the bar item
+            if vm.showSaved {
+                savedLabel.transition(.blurReplace)
+            } else {
+                onboardingStepTracker.transition(.blurReplace)
+            }
         }
-        .animation(.transition, value: showSaved)
+        .animation(.transition, value: vm.showSaved)
     }
     
-    private var saveButton: some View {
+    private var savedLabel: some View {
         HStack(spacing: Spacing.sm) {
             Text("Saved")
                 .font(.body(14, .bold))
@@ -76,14 +99,14 @@ extension OnboardingContainer {
             
             Image("GreenTick")
         }
-        .opacity(showSaved ? 1 : 0)
     }
     
     private var onboardingStepTracker: some View {
         Text("\(vm.onboardingStep)/\(OnboardingViewModel.lastStep)")
             .font(.body(12, .bold))
             .foregroundStyle(.accent)
-            .opacity(showSaved ? 0 : 1)
+            .contentTransition(.numericText(value: Double(vm.onboardingStep))) //Back rolls the count down
+            .animation(.transition, value: vm.onboardingStep)
     }
     
     private var dismissButton: some View {
@@ -106,15 +129,6 @@ extension OnboardingContainer {
                 .font(.body(16, .bold))
                 .frame(width: 30, height: 60) //Frame Solves a bug for quick dismissing
                 .contentShape(Rectangle())
-        }
-    }
-    
-    private func flashSavedIndicator(_ oldValue: Int,_ newValue: Int) {
-        guard oldValue != newValue else { return }
-        showSaved = true
-        Task {
-            try? await Task.sleep(for: .seconds(0.7))
-            showSaved = false
         }
     }
 }

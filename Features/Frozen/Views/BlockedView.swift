@@ -46,6 +46,7 @@ struct BlockedView: View {
             }
             .padding(.top, Spacing.clearance)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color.appCanvas)
             .fullScreenCover(isPresented: $showSettings) {
                 NavigationStack {
                     SettingsContainer(vm: SettingsViewModel(authService: vm.authService, session: vm.session, defaults: vm.defaults))

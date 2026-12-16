@@ -56,7 +56,7 @@ struct GenericStudyLevel: View {
 
     //Local view state
     @State private var pickedUndergrad = false //Undergrad is tapped, and no year yet
-    @State private var lockRattle = false //Flipped by a tap on the age: each flip rattles the lock once
+    @State private var lockRattle = false //Flipped by a tap on the age: each flip rattles the line once
 
     static let postgrad = "Postgrad"
     private static let ordinals = ["1st", "2nd", "3rd", "4th"] //What the year pills read, under "Which year?"
@@ -81,7 +81,8 @@ struct GenericStudyLevel: View {
                     if let age {
                         ageLine(age)
                             .fixedSize()
-                            .alignmentGuide(.bottom) { $0[.top] - Spacing.xs }
+                            .padding(.top, Spacing.xs)
+                            .frame(height: 0, alignment: .top) //No height at the title's bottom edge, so the line starts there and runs down from it
                     }
                 }
             VStack(alignment: .leading, spacing: Spacing.xl) {
@@ -131,9 +132,9 @@ struct GenericStudyLevel: View {
             Image(systemName: "lock.fill")
                 .font(.icon(10, .semibold))
                 .foregroundStyle(Color.textTertiary)
-                .showShakeAnimation(bool: lockRattle, amplitude: 0.4) //A 3.6pt swing: inside the gap, so the lock never rides over the words
                 .accessibilityLabel("Locked")
         }
+        .showShakeAnimation(bool: lockRattle, amplitude: 0.4) //The words and the lock rattle as one, a 3.6pt swing
         .padding(Spacing.sm) //Geometry: hit-area expansion, the line itself is too slight to tap
         .contentShape(Rectangle())
         .onTapGesture { lockRattle.toggle() }

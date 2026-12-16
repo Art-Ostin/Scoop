@@ -23,6 +23,7 @@ struct MapSearchBar: View {
                 .foregroundStyle(Color.textPrimary)
                 .buttonBackground(.capsule, color: .clear)
                 .contentShape(Capsule())
+                .tint(.accent) //The caret: the map around it tints its own controls blue
                 .focused($isFocused)
                 .simultaneousGesture(TapGesture().onEnded {
                     if sheet != .large { sheet = .large }

@@ -86,6 +86,26 @@ import SwiftUI
         updatedFields[.meetupPreferences] = fields
     }
 
+    //Both ends in one map. Every age is what an unset preference already reads as, so picking it is not an edit
+    func setPreferredAges(_ value: AgeRange) {
+        draft.preferredAges = value
+        if value == user.preferredAges ?? .everyone {
+            updatedFields.removeValue(forKey: .preferredAges)
+        } else {
+            updatedFields[.preferredAges] = ["min": value.min, "max": value.max]
+        }
+    }
+
+    //Open is what an unset answer already reads as, so switching back to it is not an edit
+    func setOpenToOtherStudyLevel(_ value: Bool) {
+        draft.openToOtherStudyLevel = value
+        if value == user.isOpenToOtherStudyLevel {
+            updatedFields.removeValue(forKey: .openToOtherStudyLevel)
+        } else {
+            updatedFields[.openToOtherStudyLevel] = value
+        }
+    }
+
     //The stamp behind Best days' week follows the days, not the save: days as stored keep the stored stamp (so the other
     //answers, or the same days picked again, never renew the week) and a change is stamped once, when it is first made.
     //It lives in the draft until a save, so edits that are dropped take their week with them.

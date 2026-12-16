@@ -22,10 +22,30 @@ struct ScoopApp: App {
     }
     
     var body: some Scene {
-        WindowGroup {
+        WindowGroup {            
             RootView()
                 .environment(dep)
                 .environment(router)
         }
+    }
+}
+
+
+struct ScreenA: View {
+    
+    var body: some View {
+        NavigationStack {
+            NavigationLink("Open B") {
+                ScreenB()
+            }
+            .navigationTitle("A Screen")
+        }
+    }
+}
+
+struct ScreenB: View {
+    var body: some View {
+        Text("Screen B")
+            .navigationTitle("B Screen")
     }
 }

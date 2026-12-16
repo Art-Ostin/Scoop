@@ -14,22 +14,22 @@ struct OnboardingImages: View {
     @Environment(AppDependencies.self) private var dep
     @Environment(\.dismiss) private var dismiss
     let vm: OnboardingViewModel
+    @Binding var showSavingScreen: Bool //The container's, which hides its navigation bar with it
 
     //Local view state
     @State private var imageVM: ProfileImagesViewModel
     @State private var images: [UIImage?] = Array(repeating: nil, count: 6) //Keyed by tile, not by where it sits: a drag never moves these
     @State private var sources: [Int: PhotoSource] = [:] //Originals of edited photos; never uploaded
     @State private var order: [Int] = Array(0..<6) //The tiles in screen order: what a drag rearranges, and the order Complete uploads in
-    @State private var selectedImage: ImageSlot? = nil
-    @State private var showSavingScreen: Bool = false
     @State private var showPicker: Bool = false
     @State private var pickStart: Int = 0 //The screen position of the empty cell that opened the picker; picks fill onward from it
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var loadingTiles: Set<Int> = [] //Tiles a pick has claimed while it loads — a drag carries the claim along, and no later pick can take them
-    private let columns = Array(repeating: GridItem(.fixed(120), spacing: 10), count: 3) //Geometry: photo-grid pitch (cell + gap)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3) //Geometry: photo-grid gap. The photos share what is left of the width
 
-    init(vm: OnboardingViewModel, defaultsManager: DefaultsManaging, storageService: StorageServicing) {
+    init(vm: OnboardingViewModel, defaultsManager: DefaultsManaging, storageService: StorageServicing, showSavingScreen: Binding<Bool>) {
         self.vm = vm
+        _showSavingScreen = showSavingScreen
         _imageVM = State(wrappedValue: ProfileImagesViewModel(defaults: defaultsManager, storageService: storageService))
     }
 
@@ -37,27 +37,32 @@ struct OnboardingImages: View {
         VStack(spacing: Spacing.xl) {
             
             SignUpTitle(text: "Add 6 Photos")
-                .padding(.horizontal, Spacing.sm)
-            
+
             Text("Ensure you're in all")
                 .font(.body())
                 .foregroundStyle(Color.textTertiary)
-            
+
             LazyVGrid(columns: columns, spacing: Spacing.sm) {
                 ForEach(Array(order.enumerated()), id: \.element) { position, tile in
-                    OnboardingPhotoCell(selectedImage: $selectedImage, index: tile, image: images[tile],
+                    OnboardingPhotoCell(index: tile, image: images[tile], source: sources[tile],
                                         isLoading: loadingTiles.contains(tile)) {
                         pickStart = position
                         showPicker = true
+                    } onSave: { updatedImage in
+                        Task { //Next turn, as in Edit Profile: the cell swap never holds the zoom's first frame
+                            images[updatedImage.index] = updatedImage.image
+                            sources[updatedImage.index] = updatedImage.source
+                        }
                     }
                     .reorderableCell(tile, canLift: images[tile] != nil) //Only a photo lifts; empty and loading tiles make room
                 }
             }
+            .background(alignment: .bottomLeading) { reorderHint } //Behind the grid, so a lifted photo passes over it
             //Hold a photo to lift it; the others make room, and the first cell is the main photo
-            .reorderableGrid(order) { from, to in
+            .reorderableGrid(order, pressScale: OnboardingPhotoCell.pressScale, pressResponse: ZoomStyle.pressDownResponse) { from, to in //A held photo rises from its pressed size
                 order.reorder(from: from, to: to)
             } preview: { tile, _ in
-                if let image = images[tile] { ImageCell(image: image, size: 120) }
+                if let image = images[tile] { ImageCell(image: image) }
             }
             ActionButton(text: "Complete", isValid: images.allSatisfy({$0 != nil})) {
                 showSavingScreen = true
@@ -71,23 +76,17 @@ struct OnboardingImages: View {
                     }
                 }
             }
+            .padding(.top, 24)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, Spacing.clearance)
-        .padding(.horizontal, Spacing.margin)
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top) //minHeight 0: taller than the room over the prompt's keyboard, it would sit high and drift down as that drops
+        .padding(.top, Spacing.xxxl + 24)
+        .padding(.horizontal, Spacing.gutter) //The line the bar's own buttons stand on: title, photos and hint share it
         .background(Color.appCanvas)
         //.ordered numbers each pick in the picker, and that number is the order the photos land in
         .photosPicker(isPresented: $showPicker, selection: $pickerItems,
                       maxSelectionCount: max(1, openTiles(from: pickStart).count),
                       selectionBehavior: .ordered, matching: .images)
         .onChange(of: pickerItems) { _, items in receive(items) }
-        .fullScreenCover(item: $selectedImage) {localImage in
-            ProfileImageEditor(importedImage: ImageSlot(index: localImage.index, image: localImage.image, source: sources[localImage.index])) { updatedImage in
-                images[updatedImage.index] = updatedImage.image
-                sources[updatedImage.index] = updatedImage.source
-            }
-            .environment(\.zoomDismiss, ZoomDismissAction(run: { selectedImage = nil })) //No zoom here: the editor's Save and Cancel close this cover instead
-        }
         .animation(.transition, value: showSavingScreen)
         .overlay {
             if showSavingScreen {
@@ -99,7 +98,22 @@ struct OnboardingImages: View {
                 .background(Color.appCanvas) //A tap can't dismiss it: Complete would run twice
             }
         }
-        .toolbar(showSavingScreen ? .hidden : .visible, for: .navigationBar)
+    }
+}
+
+//The reorder hint
+extension OnboardingImages {
+
+    //Hangs in the gap under the grid, so showing it never moves the Complete button
+    private var reorderHint: some View {
+        let canReorder = images.count(where: { $0 != nil }) >= 2 //One photo has nothing to trade places with
+        return Text("Drag to reorder")
+            .font(.body(12))
+            .foregroundStyle(Color.textTertiary)
+            .alignmentGuide(.bottom) { $0[.top] - Spacing.xs }
+            .opacity(canReorder ? 1 : 0)
+            .animation(.transition, value: canReorder)
+            .accessibilityHidden(!canReorder)
     }
 }
 

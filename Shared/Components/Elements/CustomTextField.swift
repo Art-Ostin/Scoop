@@ -12,24 +12,36 @@ struct UnderlinedTextField: View {
     //Injected
     @Binding var text: String
     let placeholder: String
+    var arrivesWithKeyboard = false //On a pushed screen: the keyboard slides in with it. Its row wears `keyboardPushRow(text:)`
+    var takesFocus = true //With `arrivesWithKeyboard`: false for a screen's other fields. Moving it moves the keyboard
+    var onReturn: (() -> Void)? = nil //With `arrivesWithKeyboard`: what Return, then a ✓, does in place of closing the keyboard
 
     //Local view state
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 26 //Geometry: the field's own height at full size; scaled, as its font follows Dynamic Type
 
     var body: some View {
         VStack {
-            TextField(placeholder, text: $text)
+            field
                 .frame(maxWidth: .infinity)
-                .font(.body(24, .medium))
-                .autocorrectionDisabled(true)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
                 .frame(height: fieldHeight) //Held: the field gets shorter once its text starts to shrink, and the rule below rode up with it
 
             Capsule()
                 .frame(maxWidth: .infinity)
                 .frame(height: 1) //Geometry: hairline rule under the text column
                 .foregroundStyle(Color.textPlaceholder)
+        }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        if arrivesWithKeyboard {
+            KeyboardPushField(placeholder, text: $text, font: .body(24, .medium), takesFocus: takesFocus, onReturn: onReturn)
+        } else {
+            TextField(placeholder, text: $text)
+                .font(.body(24, .medium))
+                .autocorrectionDisabled(true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         }
     }
 }
@@ -58,8 +70,8 @@ struct MessageComposerField: View {
             .padding(.horizontal)
             .frame(maxWidth: .infinity)
             .frame(height: 148)
-            .customScrollFade(height: Spacing.lg, color: .white, edge: .top)
-            .customScrollFade(height: Spacing.lg, color: .white, edge: .bottom)
+            .customScrollFade(height: Spacing.lg, color: .appCanvas, edge: .top)
+            .customScrollFade(height: Spacing.lg, color: .appCanvas, edge: .bottom)
             .clipShape(.rect(cornerRadius: CornerRadius.xl))
             .stroke(CornerRadius.xl, color: Color.border)
             .overlay(alignment: .bottomTrailing) {countRemainingText}

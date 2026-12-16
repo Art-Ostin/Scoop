@@ -20,8 +20,10 @@ import FirebaseAuth
     static let lastStep = 10
 
     //Local state
-    @ObservationIgnored private var canAdvance = true //Prevents quick double-tap advances
+    private(set) var canAdvance = true //Off for a moment after each advance: prevents quick double-tap advances, and the container takes no taps meanwhile
     var direction: TransitionDirection = .forward
+    private(set) var showSaved = false //Stands in for the step count just after a save
+    @ObservationIgnored private var savedTask: Task<Void, Never>?
 
     init(authService: AuthServicing, defaultManager: DefaultsManaging, session: Session, userRepo: UserRepository) {
         self.authService = authService
@@ -71,20 +73,36 @@ import FirebaseAuth
         if !updateOnly {
             guard canAdvance else { return }
             canAdvance = false
-            Task { try? await Task.sleep(for: .milliseconds(300)) ; canAdvance = true }
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)) ; canAdvance = true }
         }
         
         //2. Actually move forward
         direction = .forward
-        if !updateOnly { withAnimation(.transition) { defaultManager.advanceOnboarding() } }
+        if !updateOnly {
+            withAnimation(.pageSlide) {
+                defaultManager.advanceOnboarding()
+                showSaved = true //With the step, so the count blurs out still reading the step just saved
+            }
+            hideSavedAfterDelay()
+        }
         defaultManager.update(kp, to: value)
+    }
+
+    private func hideSavedAfterDelay() {
+        savedTask?.cancel()
+        savedTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
+            showSaved = false
+        }
     }
     
     func goBackStep() {
         guard defaultManager.onboardingStep > 0 else { return }
         direction = .back
-        withAnimation(.transition) {
+        withAnimation(.pageSlide) {
             defaultManager.retreatOnboarding()
+            showSaved = false //Going back saves nothing: a "Saved" still up makes way for the count
         }
     }
 }

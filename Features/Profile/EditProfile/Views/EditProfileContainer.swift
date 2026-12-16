@@ -26,6 +26,22 @@ enum EditProfileRoute: Hashable {
     case dreamDate //The meetup editor again, opened with its dream-date field already focused
     case lookingFor
     case sex //Its own editor, not the option grid: the one with the "Type my Sex" sheet
+
+    //What the field opens on, for the rows whose editor slides in with the keyboard on it: see KeyboardPush.swift. Nil for the
+    //rest. The prompt cards see to their own
+    func typedText(in profile: UserProfile) -> String? {
+        switch self {
+        case .textField(let field): profile[keyPath: field.keyPath]
+        case .languages: "" //A search
+        case .myLifeAs: profile.favouriteMovie ?? "" //The first of its three
+        default: nil
+        }
+    }
+
+    //Return leaves the text fields, so their key is a ✓. Media and Languages keep the plain one, which closes the keyboard
+    var keyboardKind: KeyboardPushKind {
+        if case .textField = self { .doneLine } else { .line }
+    }
 }
 
 
@@ -40,6 +56,7 @@ struct EditProfileContainer: View {
     @State private var isEdit: Bool = false
     @State private var showSavingScreen: Bool = false
     @State private var path: [EditProfileRoute] = [] //Non-empty (an edit screen is pushed) hides certain views
+    @State private var returningFrom: EditProfileRoute? = nil //The last editor opened, until the list is back on screen to fade its row out
     @State private var cancelLabelWidth: CGFloat = 0 //Measured, so the lens knows how wide to grow
     @State private var popGuard: (() -> Bool)? = nil //Set by a pushed screen that can refuse to be left
     @State private var photoEditor = PhotoEditorPresence.closed //A photo editor is up or landing; its drag is not the cover's
@@ -60,6 +77,7 @@ struct EditProfileContainer: View {
         .overlay(alignment: .bottom) { editProfileButton }
         .overlay(alignment: .topLeading) { leadingAction }
         .overlay(alignment: .topTrailing) { trailingAction }
+        .ignoresSafeArea(.keyboard) //Nothing here types: an editor's keyboard is up before its screen is, and the toggle would climb with it
         .interactiveDismissDisabled(!path.isEmpty || photoEditor != .closed || isReorderingImage || isSaving || showDiscardAlert) //Also gates the cover's swipe down: a save in flight, a photo in the air or an open question can't be swiped away
         .customLoadingScreen(isPresented: showSavingScreen, text: "Updating Profile")
         .customAlertCard(isPresented: $showSaveError, title: "Not Saved", message: saveErrorMessage,
@@ -80,6 +98,9 @@ extension EditProfileContainer {
             NavigationStack(path: $path) { // As EditProfile appears in full screen cover
                 EditProfileView(vm: vm, photoEditor: $photoEditor, isReorderingImage: $isReorderingImage)
                     .mask { Rectangle().ignoresSafeArea(edges: .vertical) } //Fixes bug
+                    .ignoresSafeArea(.keyboard) //Nor does the list, which would make room for it
+                    .environment(\.openEditor, path.last ?? returningFrom) //Keeps the row lit under its editor
+                    .task(id: path.last) { returningFrom = path.last } //Runs only while the list is on screen: the path empties before it is, where a fade would be skipped
                     .navigationDestination(for: EditProfileRoute.self, destination: destination)
             }
         } 
@@ -183,8 +204,8 @@ extension EditProfileContainer {
 //Actions
 extension EditProfileContainer {
 
-    //Back to the list: the chevron's tap, and a pushed screen's own way out (the prompts' keyboard Done). The screen
-    //can refuse through `popGuard`. Nothing to pop is not an error: a second Done can land while the first pop runs
+    //Back to the list: the chevron's tap, and a pushed screen's own way out (the keyboard's ✓ on the prompts and the text
+    //fields). The screen can refuse through `popGuard`. Nothing to pop is not an error: a second Done can land while the first pop runs
     private func goBack() {
         guard !path.isEmpty, popGuard?() ?? true else { return }
         path.removeLast()
@@ -241,7 +262,7 @@ extension EditProfileContainer {
             switch route {
             case .prompt(let index):     EditPrompt(vm: vm, promptIndex: index, onDone: goBack)
             case .interests:             EditInterests(vm: vm)
-            case .textField(let field):  EditTextfield(vm: vm, field: field)
+            case .textField(let field):  EditTextfield(vm: vm, field: field, onDone: goBack)
             case .option(let field):     EditOption(vm: vm, field: field)
             case .height:                EditHeight(vm: vm)
             case .nationality:           EditNationality(vm: vm)
@@ -256,7 +277,9 @@ extension EditProfileContainer {
             case .studyLevel:            EditStudyLevel(vm: vm)
             }
         }
+        .keyboardPushPage()
         .navigationBarBackButtonHidden(true)
+        .edgeSwipeBack { popGuard?() ?? true } //The hidden back button takes the swipe with it; this asks what the chevron asks
         .toolbarVisibility(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline) //Else a later title or item inherits the root's large bar
         .environment(\.popGuard, $popGuard)

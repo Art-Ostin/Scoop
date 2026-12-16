@@ -428,7 +428,7 @@ extension InstantKeyboardField {
         isFocused: Binding<Bool>? = nil
     ) {
         self.init(
-            text: Binding(
+            text: Binding<String>( //Typed: left to infer, it can read as `String?` and this init calls itself forever
                 get: { text.wrappedValue ?? "" },
                 set: { text.wrappedValue = $0 }
             ),

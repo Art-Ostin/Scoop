@@ -107,3 +107,67 @@ extension View {
     }
 }
 
+//MARK: - Edge swipe back
+
+extension View {
+    /// Gives a pushed screen back the leading-edge swipe that hiding its back button takes away.
+    /// `canPop` is asked as the swipe begins; false refuses it. All the UIKit is in `EdgeSwipeBack`.
+    func edgeSwipeBack(canPop: @escaping () -> Bool = { true }) -> some View {
+        background(EdgeSwipeBack(canPop: canPop))
+    }
+}
+
+/// SwiftUI's stack is a UINavigationController. Its edge-swipe recognizer asks a delegate whether to
+/// begin, and the system's delegate refuses on a screen with no back button. While that screen is up
+/// and still, this controller answers instead; it hands the system's back as the screen starts to leave.
+private struct EdgeSwipeBack: UIViewControllerRepresentable {
+    let canPop: () -> Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.canPop = canPop }
+    static func dismantleUIViewController(_ controller: Controller, coordinator: Coordinator) {
+        controller.handBack() //A net: a recognizer left with no delegate begins at the root too
+    }
+
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var canPop: () -> Bool = { true }
+        private weak var edgeSwipe: UIGestureRecognizer?
+        private var systemDelegate: UIGestureRecognizerDelegate?
+
+        override func viewDidAppear(_ animated: Bool) { //The push has landed
+            super.viewDidAppear(animated)
+            takeOver()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) { //A pop or push is starting: no swipe may begin during one
+            super.viewWillDisappear(animated)
+            handBack()
+        }
+
+        private func takeOver() {
+            guard let swipe = navigationController?.interactivePopGestureRecognizer, swipe.delegate !== self else { return }
+            edgeSwipe = swipe
+            systemDelegate = swipe.delegate
+            swipe.delegate = self
+        }
+
+        func handBack() {
+            guard let swipe = edgeSwipe, swipe.delegate === self else { return }
+            swipe.delegate = systemDelegate
+            edgeSwipe = nil
+            systemDelegate = nil
+        }
+
+        //Only with a screen to go back to: a swipe that begins at the root wedges the stack
+        func gestureRecognizerShouldBegin(_ swipe: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1 && canPop()
+        }
+
+        //A pager takes any sideways drag first, so it waits for this one to fail: at once, for a drag that isn't from the edge
+        func gestureRecognizer(_ swipe: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard let scroll = other.view as? UIScrollView, other === scroll.panGestureRecognizer else { return false }
+            return scroll.contentSize.width > scroll.bounds.width
+        }
+    }
+}
+

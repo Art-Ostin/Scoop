@@ -12,22 +12,28 @@ struct OnboardingNationality: View {
     @Bindable var vm: OnboardingViewModel
 
     //Local view state
-    @State private var countriesSelected: [String] = []
+    @State private var countriesSelected: [String]
+    @State private var asksForCountry = false //Next was tapped with nothing picked
+
+    init(vm: OnboardingViewModel) {
+        self.vm = vm
+        _countriesSelected = State(initialValue: vm.draftProfile?.nationality ?? []) //Not in onAppear: flags added mid-slide don't move with the screen
+    }
 
     var body: some View {
-        GenericNationality(countriesSelected: $countriesSelected) {
+        GenericNationality(countriesSelected: $countriesSelected, warning: warning) {
             countriesSelected.toggle($0, limit: 3)
         }
-        .nextButton(isValid: countriesSelected.count > 0, padding: 140) {
+        .nextButton(isValid: countriesSelected.count > 0, padding: 140, isRefusing: $asksForCountry) {
             vm.saveAndNextStep(kp: \.nationality, to: countriesSelected)
         }
-        .onAppear {
-            if let draft = vm.draftProfile {
-                if !draft.nationality.isEmpty {
-                    countriesSelected = draft.nationality
-                }
-            }
-        }
+        .ignoresSafeArea(.keyboard) //Back from Hometown, its keyboard is still up: the alphabet and Next keep their place as it drops
+        .onAppear { InstantKeyboard.dismiss() } //Left alone, Hometown's field holds the keyboard until it has slid off
+    }
+
+    //Gone with the first pick, without waiting out its time
+    private var warning: String? {
+        asksForCountry && countriesSelected.isEmpty ? "Please select at least one country" : nil
     }
 }
 
@@ -63,6 +69,7 @@ struct EditNationality: View {
 struct GenericNationality: View {
     //Injected
     @Binding var countriesSelected: [String]
+    var warning: String? = nil //The title's subtitle
     let onCountryTap: (String) -> ()
 
     //Local view state
@@ -86,7 +93,7 @@ struct GenericNationality: View {
     
     var body: some View {
             VStack(spacing: 0) {
-                ScrollTitle(selectedCount: countriesSelected.count, totalCount: 3, title: "Nationality")
+                ScrollTitle(selectedCount: countriesSelected.count, totalCount: 3, title: "Nationality", warning: warning)
                     .padding(.horizontal, 6)
                 selectedCountries
                     .padding(.horizontal, 6)
@@ -302,14 +309,16 @@ struct ScrollTitle: View {
     let selectedCount: Int
     let totalCount: Int
     let title: String
+    var warning: String? = nil //The subtitle, while there is one
     
     var body: some View {
         
         HStack(alignment: .bottom) {
             Text(title)
                 .font(.title(32, .bold))
-                .offset(y: 6)
                 .kerning(title == "Nationality" ? 1 : 0)
+                .overlay(alignment: .bottomLeading) { subtitle }
+                .offset(y: 6)
             
             Text("\(selectedCount)/\(totalCount)")
                 .font(.title(12))
@@ -323,6 +332,22 @@ struct ScrollTitle: View {
             }
         }
         .padding(.horizontal)
+    }
+
+    //Hung under the title and taking no height: it comes and goes over the empty picks row, and nothing below it moves
+    private var subtitle: some View {
+        ZStack(alignment: .topLeading) {
+            if let warning {
+                Text(warning)
+                    .font(.body(13, .medium))
+                    .foregroundStyle(Color.textAccent)
+                    .transition(.blurReplace)
+            }
+        }
+        .fixedSize()
+        .padding(.top, Spacing.xs)
+        .frame(height: 0, alignment: .top) //No height at the title's bottom edge, so the line starts there and runs down from it
+        .animation(.transition, value: warning)
     }
 }
 

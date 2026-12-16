@@ -12,6 +12,7 @@ struct SignUpTitle: View {
     //Injected
     let text: String
     var subtitle: String = ""
+    var warning: String? = nil //Red under the title, while there is one
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.sm) {
@@ -25,6 +26,23 @@ struct SignUpTitle: View {
 
             Spacer(minLength: 0)
         }
+        .overlay(alignment: .bottomLeading) { warningLine }
+    }
+
+    //Hung under the title and taking no height, as Nationality's is: it comes and goes in the title's gap, and nothing below it moves
+    private var warningLine: some View {
+        ZStack(alignment: .topLeading) {
+            if let warning {
+                Text(warning)
+                    .font(.body(12, .medium))
+                    .foregroundStyle(Color.dangerRed)
+                    .transition(.blurReplace)
+            }
+        }
+        .fixedSize()
+        .padding(.top, Spacing.xs)
+        .frame(height: 0, alignment: .top) //No height at the title's bottom edge, so the line starts there and runs down from it
+        .animation(.transition, value: warning)
     }
 }
 

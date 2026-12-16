@@ -172,6 +172,10 @@ extension Animation {
     /// Position & offset settles — drag-release, programmatic scroll, layout shifts, list insert/remove. Physical, lightly sprung.
     static let move = Animation.spring(duration: 0.4, bounce: 0.08)
 
+    /// A whole page sliding off for the next one, or back (onboarding's steps). Eased at both ends, not sprung: it starts
+    /// slowly, so a tapped option pill is seen before it leaves.
+    static let pageSlide = Animation.easeInOut(duration: 0.3)
+
     /// Something held, breathing — the lifted photo swelling a few percent and back for as long as it is in the hand.
     /// The one role that repeats, and so the one that eases rather than springs: half a breath per run, reversed,
     /// a full in-and-out every 1.2s. End it by writing the value home under another role (the drop's `.move`).

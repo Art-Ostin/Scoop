@@ -728,8 +728,8 @@ public extension View {
 /// `@Environment(\.zoomDismiss)` and call it — the screen collapses into its
 /// card with the same morph the Back button drives (a `squeezeLanding`
 /// source lands with a squeeze instead). Outside a zoom destination it is a
-/// no-op, unless whoever presents the screen supplies its own (a lens cover,
-/// onboarding's photo cover). `isReady` tells a control that leaves chrome
+/// no-op, unless whoever presents the screen supplies its own (a lens
+/// cover). `isReady` tells a control that leaves chrome
 /// behind with the tap whether the call would be taken up: a zoom
 /// destination refuses it while a flight or a drag owns the screen.
 public struct ZoomDismissAction {
@@ -789,8 +789,7 @@ public extension EnvironmentValues {
 ///   over.
 ///
 /// Outside a zoom destination there is no hero to render. A screen that is
-/// also presented plainly (the photo editor, in onboarding's cover) still
-/// needs its photo, so given `displaying` the slot draws that image itself,
+/// also presented plainly still needs its photo, so given `displaying` the slot draws that image itself,
 /// in the hero's resting crop: whatever the screen hangs on the slot then
 /// sits where it does after a flight. Without `displaying` there is nothing
 /// to draw, and the slot stays empty.

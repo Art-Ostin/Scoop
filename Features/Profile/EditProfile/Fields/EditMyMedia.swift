@@ -30,11 +30,19 @@ struct EditMyMedia: View {
 
     //Local view state
     @State private var selection: MediaField? = .movie
-    @State private var selectedValues: [MediaField: String] = [:]
-
-    @FocusState private var focus: MediaField?
+    @State private var selectedValues: [MediaField: String]
+    @State private var focus = MediaField.movie //Whose keyboard it is. Not @FocusState: the fields are UIKit's, see KeyboardPushField
     @Namespace private var tabNamespace
 
+
+    init(vm: EditProfileViewModel) {
+        self.vm = vm
+        _selectedValues = .init(wrappedValue: [ //Here, not as the screen appears: the keyboard is up for the first by then
+            .movie: vm.draft.favouriteMovie ?? "",
+            .song:  vm.draft.favouriteSong  ?? "",
+            .book:  vm.draft.favouriteBook  ?? ""
+        ])
+    }
 
     //Writes through to the draft as it goes, so only the edited field is ever set
     private func binding(for field: MediaField) -> Binding<String> {
@@ -62,8 +70,7 @@ struct EditMyMedia: View {
         .onScrollPhaseChange { _, phase in if phase == .idle { focusSettledPage() } }
         .scrollDismissesKeyboard(.never) //Pins the mapping across OS versions: the SDK's prose and its behaviour disagree on the default
         .safeAreaInset(edge: .bottom) {selectionMenu}
-        .task { focusSettledPage() } //The first field, as the screen arrives
-        .onAppear {loadValues()}
+        .background(Color.appCanvas.ignoresSafeArea()) //Behind the keyboard too
     }
 }
 
@@ -108,8 +115,7 @@ extension EditMyMedia {
             Text("Favourite \(field.title)")
                 .font(.title())
             
-            UnderlinedTextField(text: binding(for: field), placeholder: field.placeholder)
-                .focused($focus, equals: field)
+            UnderlinedTextField(text: binding(for: field), placeholder: field.placeholder, arrivesWithKeyboard: true, takesFocus: focus == field)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.top, Spacing.clearance)
@@ -124,7 +130,7 @@ extension EditMyMedia {
     
     //Moves the keyboard to the page the pager has come to rest on: called at scroll phase .idle, never
     //from `selection`, which changes hands half-way through a flight — a focus change there stalls the
-    //main thread mid-swipe. Handed straight from field to field: `focus = nil` collapses the keyboard.
+    //main thread mid-swipe. Handed straight from field to field, so the keyboard never drops.
     private func focusSettledPage() {
         guard let selection, focus != selection else { return }
         focus = selection
@@ -137,13 +143,4 @@ extension EditMyMedia {
         case .book:  vm.set(.favouriteBook,  \.favouriteBook,  to: stored(text))
         }
     }
-    
-    private func loadValues() {
-        selectedValues = [
-            .movie: vm.draft.favouriteMovie ?? "",
-            .song:  vm.draft.favouriteSong  ?? "",
-            .book:  vm.draft.favouriteBook  ?? ""
-        ]
-    }
-    
 }

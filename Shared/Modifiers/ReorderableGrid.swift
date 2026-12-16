@@ -9,8 +9,8 @@ import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-//Hold a photo to lift it, or just drag it sideways; drag it over the others, let go to drop it in. In the hand it
-//breathes. Everything a reorder does lives in this file:
+//Hold a photo to lift it, or just drag it sideways (any way at all, where nothing scrolls); drag it over the others, let
+//go to drop it in. In the hand it breathes. Everything a reorder does lives in this file:
 //  .reorderableGrid(order) { from, to in } preview: { id, slot in }   on the grid: the lift, the drag, the haptics, the drop
 //  .reorderableCell(id, canLift:)                                      on each cell: its rest frame, its hole, its slide
 //  .reorderLiftLayer(isReordering:)                                    on the List around a grid whose row clips it
@@ -585,13 +585,15 @@ private struct ReorderLiftGesture: UIGestureRecognizerRepresentable {
 }
 
 //Lifts on a still hold, or at once on a drag that heads across the grid; a drag that heads up or down first is the
-//scroll's. A long press can't do the second: it fails the moment the finger leaves its slop, whichever way it went
+//scroll's, and lifts like any other where there is no scroll. A long press can't do the second: it fails the moment the
+//finger leaves its slop, whichever way it went
 private final class ReorderLiftRecognizer: UIGestureRecognizer {
 
     //Local state
     private var finger: UITouch?
     private var down: CGPoint = .zero //Window space
     private var hold: Timer?
+    private var scrolls = false //Something under the finger scrolls, so up and down are its own
 
     //How far the finger has come since it touched down, in screen points
     private var travel: CGSize {
@@ -613,6 +615,7 @@ private final class ReorderLiftRecognizer: UIGestureRecognizer {
         }
         finger = touch
         down = touch.location(in: nil)
+        scrolls = touch.view.map { sequence(first: $0, next: \.superview).contains { $0 is UIScrollView } } ?? false
         let hold = Timer(timeInterval: ReorderStyle.liftDelay, target: self, selector: #selector(held), userInfo: nil, repeats: false)
         RunLoop.main.add(hold, forMode: .common) //Common modes: a scroll tracking the same finger would stall a default-mode timer
         self.hold = hold
@@ -625,8 +628,9 @@ private final class ReorderLiftRecognizer: UIGestureRecognizer {
             let travel = travel
             let across = abs(travel.width)
             let along = abs(travel.height)
-            if across >= ReorderStyle.sideways, across > along {
-                state = .began //Heading across: nothing scrolls that way, so the photo is in the hand at once
+            let isDrag = scrolls ? across >= ReorderStyle.sideways && across > along : hypot(across, along) >= ReorderStyle.sideways
+            if isDrag {
+                state = .began //Nothing scrolls that way, so the photo is in the hand at once
             } else if hypot(across, along) > ReorderStyle.slop {
                 state = .failed //Heading up or down before the hold is up: the scroll's
             }

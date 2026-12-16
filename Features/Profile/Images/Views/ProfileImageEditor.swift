@@ -11,7 +11,7 @@ import PhotosUI
 struct ProfileImageEditor: View {
     
     //Injected
-    @Environment(\.zoomDismiss) private var zoomDismiss //Collapses the screen back into its photo cell; onboarding's cover supplies one that closes the cover
+    @Environment(\.zoomDismiss) private var zoomDismiss //Collapses the screen back into its photo cell
     @Environment(\.zoomFlight) private var flight //Says when the zoom has committed to taking the screen home, by button or by drag
     let onSave: (ImageSlot) -> Void
     let onClose: (() -> Void)? //The zoom is taking the screen home: the host's chrome can come back under the collapse

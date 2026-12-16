@@ -13,6 +13,9 @@ struct CoreInfo: View {
     //Injected
     @Bindable var vm: EditProfileViewModel
 
+    //Local view state
+    @State private var pressedRow: EditProfileRoute?
+
     private var items: [EditPreview] {
         let u = vm.draft
         //"24 · Postgrad", "21 · 2nd Year": the age is fixed and the rest is the editor's, which notes the age under its title
@@ -33,8 +36,9 @@ struct CoreInfo: View {
     var body: some View {
         Section("Core") {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, info in
-                ListItem(title: info.title, response: info.response, value: info.route,
-                         showsDivider: index < items.count - 1)
+                ListItem(title: info.title, response: info.response, value: info.route, pressedRow: $pressedRow,
+                         below: items.route(below: info))
+                    .keyboardPushRow(text: info.route.typedText(in: vm.draft), kind: info.route.keyboardKind)
                     .padding(.top, index == 0 ? Spacing.xs : 0)
                     .padding(.bottom, index == items.count - 1 ? Spacing.xs : 0)
             }
@@ -45,7 +49,10 @@ struct CoreInfo: View {
 struct ExtraInfo: View {
     //Injected
     @Bindable var vm: EditProfileViewModel
-    
+
+    //Local view state
+    @State private var pressedRow: EditProfileRoute?
+
     private var items: [EditPreview] {
         let u = vm.draft
 
@@ -80,9 +87,10 @@ struct ExtraInfo: View {
     var body: some View {
         Section("Extra") {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, info in
-                ListItem(title: info.title, subHeading: info.subHeading, response: info.response, value: info.route,
-                         shorterAnswers: info.shorterAnswers, showsDivider: index < items.count - 1,
+                ListItem(title: info.title, subHeading: info.subHeading, response: info.response, value: info.route, pressedRow: $pressedRow,
+                         shorterAnswers: info.shorterAnswers, below: items.route(below: info),
                          vices: info.route == .lifestyle ? vices : nil)
+                    .keyboardPushRow(text: info.route.typedText(in: vm.draft), kind: info.route.keyboardKind)
                     .padding(.top, index == 0 ? Spacing.xs : 0)
                     .padding(.bottom, index == items.count - 1 ? Spacing.xs : 0)
             }
@@ -107,5 +115,12 @@ struct EditPreview: Identifiable {
         self.response = response
         self.route = route
         self.shorterAnswers = shorterAnswers
+    }
+}
+
+extension [EditPreview] {
+    //The row under this one; nil for the last
+    func route(below item: EditPreview) -> EditProfileRoute? {
+        drop { $0.id != item.id }.dropFirst().first?.route
     }
 }

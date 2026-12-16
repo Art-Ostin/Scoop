@@ -17,14 +17,15 @@ struct OptionPill: View {
     let onTap: () -> Void
     
     var body: some View {
-        Text(title)
-            .font(.body(16, .bold))
-            .foregroundStyle(isSelected ? Color.white : Color.textPrimary)
-            .frame(width: width, height: 44) //Geometry: pill height / min tap target
-            .background(isSelected ? Color.blackFill : Color.fillGray, in: Capsule())
-            .shrinkPress {
-                onTap()
-            }
+        Button(action: onTap) {
+            Text(title)
+                .font(.body(16, .bold))
+                .foregroundStyle(isSelected ? Color.white : Color.textPrimary)
+                .frame(width: width, height: 44) //Geometry: pill height / min tap target
+                .background(isSelected ? Color.blackFill : Color.fillGray, in: Capsule())
+                .animation(nil, value: isSelected) //Black at once: iOS fades a tapped button's changes in by itself
+        }
+        .pressButton(.select, shadow: nil, tint: .accent) //No dim, which would show the black as gray
     }
 }
 

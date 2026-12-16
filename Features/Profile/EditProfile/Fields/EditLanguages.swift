@@ -10,7 +10,6 @@ import SwiftUIFlowLayout
 
 struct EditLanguages: View {
     @Bindable var vm: EditProfileViewModel
-    @FocusState var isFocused: Bool
     @State private var searchText: String = ""
     @State private var selected: [String]
     @State private var isTopOfScroll: Bool = false
@@ -42,22 +41,20 @@ struct EditLanguages: View {
                     .padding(.top, 12)
             }
             VStack(spacing: 0) {
-                UnderlinedTextField(text: $searchText, placeholder: "Language")
-                    .focused($isFocused)
+                UnderlinedTextField(text: $searchText, placeholder: "Language", arrivesWithKeyboard: true)
                     .padding(.horizontal, Spacing.margin)
                 languagesView
                     .padding(.horizontal, Spacing.margin)
             }
         }
         .focusable()
-        .onAppear {isFocused = true}
         .frame(maxHeight: .infinity, alignment:.top)
         .padding(.top, Spacing.md)
         .background(Color.appCanvas)
         .ignoresSafeArea(.keyboard)
         .onChange(of: isScrolling) {
             if isScrolling {
-                isFocused = false
+                InstantKeyboard.dismiss()
             }
         }
         .onChange(of: selected.count) { oldValue, newValue in

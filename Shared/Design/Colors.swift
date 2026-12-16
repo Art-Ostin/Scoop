@@ -29,6 +29,8 @@ extension Color {
 
     static let fillGray = Color(red: 0.94, green: 0.93, blue: 0.92)
 
+    static let fillCream = Color(red: 0.969, green: 0.949, blue: 0.925) //F7F2EC. Lighter and warmer than fillGray: onboarding's empty photo cells.
+
 
     //3. Background Color App
     static let appCanvas = Color(red: 0.99, green: 0.98, blue: 0.97)

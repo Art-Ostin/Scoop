@@ -15,6 +15,7 @@ struct DigitKeyboard: View {
     //Injected
     @Binding var text: String
     var maxLength: Int? = nil //Digits past this are refused: the code's six
+    var accepts: (String) -> Bool = { _ in true } //Asked of the text each digit would make: a digit it turns down is grayed out
 
     //Local view state
     @State private var deleteIsDown = false
@@ -28,7 +29,6 @@ struct DigitKeyboard: View {
                 }
             }
         }
-        .buttonStyle(DigitKeyStyle())
         .padding(.horizontal, Spacing.gutter)
     }
 }
@@ -62,6 +62,7 @@ extension DigitKeyboard {
                     .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - Self.digitInkHeight / 2 } //The figure's ink, not its line box, sits on the key's centre
                     .frame(height: Self.keyHeight)
             }
+            .buttonStyle(DigitKeyStyle(isLit: accepts(text + String(digit)))) //Never .disabled: typed fast, a digit goes down before the one ahead of it lifts and lights it
         case .delete:
             Button { if !heldDeleted { deleteLast() } } label: {
                 DeleteGlyph()
@@ -83,6 +84,7 @@ extension DigitKeyboard {
 
     private func insert(_ digit: Int) {
         if let maxLength, text.count >= maxLength { return }
+        guard accepts(text + String(digit)) else { return } //Asked as the finger lifts, when every digit ahead of this one is in
         text.append(String(digit))
     }
 
@@ -107,28 +109,31 @@ extension DigitKeyboard {
 }
 
 //A key's press: a gray circle behind the figure, there on the touch-down frame and faded out on release so a
-//fast tap is still seen, with the light tap a system keyboard gives as the finger lands
+//fast tap is still seen, with the light tap a system keyboard gives as the finger lands. A grayed-out key gives neither
 private struct DigitKeyStyle: ButtonStyle {
 
     //Injected
+    var isLit = true
     var onPress: ((Bool) -> Void)? = nil //Told as the key goes down and as it comes up: delete repeats in between
 
     func makeBody(configuration: Configuration) -> some View {
+        let showsPress = configuration.isPressed && isLit
         configuration.label
-            .foregroundStyle(Color.textPrimary)
+            .foregroundStyle(isLit ? Color.textPrimary : Color.textPlaceholder)
+            .animation(.toggle, value: isLit)
             .frame(maxWidth: .infinity)
             .frame(height: DigitKeyboard.keyHeight)
             .background {
                 Circle()
                     .fill(Color.fillGray)
                     .frame(width: DigitKeyboard.pressDiameter, height: DigitKeyboard.pressDiameter)
-                    .opacity(configuration.isPressed ? 1 : 0)
-                    .animation(configuration.isPressed ? nil : .transition, value: configuration.isPressed)
+                    .opacity(showsPress ? 1 : 0)
+                    .animation(showsPress ? nil : .transition, value: showsPress)
                     .allowsHitTesting(false) //It overhangs the rows above and below: their taps stay theirs
             }
             .contentShape(.rect) //The whole cell takes the tap, not just the glyph
-            .sensoryFeedback(trigger: configuration.isPressed) { _, isPressed in
-                isPressed ? .impact(weight: .light) : nil
+            .sensoryFeedback(trigger: showsPress) { _, showsPress in
+                showsPress ? .impact(weight: .light) : nil
             }
             .onChange(of: configuration.isPressed) { _, isPressed in onPress?(isPressed) }
     }

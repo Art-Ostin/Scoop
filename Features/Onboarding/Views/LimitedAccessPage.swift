@@ -41,10 +41,9 @@ extension LimitedAccessPage {
                 .padding(.horizontal, Spacing.xl)
                 .font(.body(18, .medium))
             
-            if !showOnboarding { //fixes bug where it sometimes appears 'underneath' prompt view.
-                ActionButton(text: onboardingStep == 0 ? "Create Profile" : "Complete \(onboardingStep)/\(OnboardingViewModel.lastStep)", hPadding: Spacing.margin) {
-                    showOnboarding = true
-                }
+            //Stays mounted under the cover, so the press springs back as the cover slides up
+            ActionButton(text: onboardingStep == 0 ? "Create Profile" : "Complete \(onboardingStep)/\(OnboardingViewModel.lastStep)", hPadding: Spacing.margin) {
+                showOnboarding = true
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

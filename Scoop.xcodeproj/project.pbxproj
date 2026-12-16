@@ -89,6 +89,7 @@
 		653744B130D04DC2001AC98F /* DigitKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653744B030D04DC2001AC98F /* DigitKeyboard.swift */; };
 		653744B330D153EE001AC98F /* KeyboardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653744B230D153E9001AC98F /* KeyboardSheet.swift */; };
 		653744B530D165BA001AC98F /* OnboardingBirthday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653744B430D165BA001AC98F /* OnboardingBirthday.swift */; };
+		653744B730D194F8001AC98F /* KeyboardPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653744B630D194F8001AC98F /* KeyboardPush.swift */; };
 		65376D7A2E05A7B50058D225 /* CustomNavigationTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65376D792E05A7AF0058D225 /* CustomNavigationTitle.swift */; };
 		653770622E0ACA600058D225 /* SelectTypeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653770612E0ACA600058D225 /* SelectTypeView.swift */; };
 		6537706E2E0B08DE0058D225 /* AddMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6537706D2E0B08DE0058D225 /* AddMessageView.swift */; };
@@ -446,6 +447,7 @@
 		653744B030D04DC2001AC98F /* DigitKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DigitKeyboard.swift; sourceTree = "<group>"; };
 		653744B230D153E9001AC98F /* KeyboardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSheet.swift; sourceTree = "<group>"; };
 		653744B430D165BA001AC98F /* OnboardingBirthday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingBirthday.swift; sourceTree = "<group>"; };
+		653744B630D194F8001AC98F /* KeyboardPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPush.swift; sourceTree = "<group>"; };
 		65376D792E05A7AF0058D225 /* CustomNavigationTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomNavigationTitle.swift; sourceTree = "<group>"; };
 		653770612E0ACA600058D225 /* SelectTypeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectTypeView.swift; sourceTree = "<group>"; };
 		6537706D2E0B08DE0058D225 /* AddMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMessageView.swift; sourceTree = "<group>"; };
@@ -1820,6 +1822,7 @@
 				652D6FAF2F3D022900B08F6F /* MapsRouter.swift */,
 				65A4ADDA300BF4CA0074B2C8 /* DominantColorExtractor.swift */,
 				65A4ADF3300D856F0074B2C8 /* InstantKeyboard.swift */,
+				653744B630D194F8001AC98F /* KeyboardPush.swift */,
 				653744B230D153E9001AC98F /* KeyboardSheet.swift */,
 			);
 			path = Utilities;
@@ -2156,6 +2159,7 @@
 				65B4E39B2FA606D60044EE9A /* EventsSession.swift in Sources */,
 				656D48A4305AE5D200EC8D5A /* HistoryExpiredInvites.swift in Sources */,
 				65756FDF3010BEB400B9D2F5 /* InvitedTimes.swift in Sources */,
+				653744B730D194F8001AC98F /* KeyboardPush.swift in Sources */,
 				654982D42E3101BE00CA335F /* OnboardingImages.swift in Sources */,
 				65BFE7DD2E400D3C00B31A58 /* EventsRepo.swift in Sources */,
 				6510497D3060463A0064E8ED /* KeyboardDoneButton.swift in Sources */,

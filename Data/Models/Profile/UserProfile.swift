@@ -53,7 +53,8 @@ struct UserProfile: Codable, Identifiable, Equatable, Hashable {
     
     //6. Dating Preferences
     var attractedTo: String
-    var preferredYears: [String] = ["U0", "U1", "U2", "U3", "U4"]
+    var preferredAges: AgeRange? //Nil until narrowed in Edit Profile, and on profiles saved before it existed: reads as every age
+    var openToOtherStudyLevel: Bool? //The level they are not, never named, so the answer outlives a change of their own. Nil, as on older profiles, reads as open
 
     //7. Blocked & Frozen Data
     var frozenUntil: Date? = nil
@@ -97,7 +98,27 @@ extension UserProfile {
              nationality, lookingFor, lookingForText, imagePath, imagePathURL, drinking, smoking,
              marijuana, drugs, prompt1, prompt2, prompt3, languages,
              favouriteMovie, favouriteSong, favouriteBook,
-             preferredYears, cancelCount, frozenUntil, blockedContext, isBlocked, rating, createdAt
+             preferredAges, openToOtherStudyLevel, cancelCount, frozenUntil, blockedContext, isBlocked, rating, createdAt
+    }
+}
+
+//The ages someone wants to meet, both ends included. Saved as a map: {min, max}
+struct AgeRange: Codable, Hashable {
+    var min: Int
+    var max: Int
+
+    static let limits = 18...28 //The youngest and oldest age a preference can reach
+    static let everyone = AgeRange(limits)
+
+    init(_ span: ClosedRange<Int>) {
+        min = span.lowerBound
+        max = span.upperBound
+    }
+
+    //Inside the limits and the right way round, whatever was stored
+    var span: ClosedRange<Int> {
+        let low = min.clamped(to: Self.limits)
+        return low...Swift.max(low, max.clamped(to: Self.limits))
     }
 }
 
@@ -106,6 +127,9 @@ extension UserProfile {
     var age: Int {
         Calendar.current.dateComponents([.year], from: dateOfBirth, to: .now).year ?? 0
     }
+
+    //Nobody is narrowed to their own study level until they ask to be
+    var isOpenToOtherStudyLevel: Bool { openToOtherStudyLevel ?? true }
 }
 
 //Functions to get equatable and hashable protocol

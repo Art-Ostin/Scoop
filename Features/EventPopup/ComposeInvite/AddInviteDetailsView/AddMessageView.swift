@@ -44,6 +44,7 @@ struct AddMessageView: View {
             doneButton
         }
         .savedFeedback(isPresented: $showSaved, tracking: message)
+        .presentationBackground(Color.appCanvas) //The sheet's own ground, so behind the keyboard too
         .onAppear {
             messageFieldFocused = true
             isDismissing = false

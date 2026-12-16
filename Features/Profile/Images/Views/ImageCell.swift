@@ -8,14 +8,19 @@
 import SwiftUI
 
 struct ImageCell: View {
-    let image: UIImage
-    let size: CGFloat //The onboarding grid's fixed cell; the profile grid draws its own ProfilePhoto, so its badge can hide in flight
+    let image: UIImage //The onboarding grid's photo, a square as wide as its column; the profile grid draws its own ProfilePhoto, so its badge can hide in flight
+    var showsBadge = true //Off in the grid itself, where the zoom draws the badge and can fade it out in flight
 
     var body: some View {
-        SmallImage(image: image, size: size)
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { Image(uiImage: image).resizable().scaledToFill() }
+            .clipShape(.rect(cornerRadius: CornerRadius.smallImage))
             .overlay(alignment: .topTrailing) {
-                ImageEditButton()
-                    .padding(Spacing.xxs)
+                if showsBadge {
+                    ImageEditButton()
+                        .padding(Spacing.xxs)
+                }
             }
             .contentShape(Rectangle())
     }
@@ -42,48 +47,61 @@ struct ProfilePhoto: View {
 
 struct OnboardingPhotoCell: View {
 
+    static let pressScale: CGFloat = 0.92 //A photo's press depth, as in Edit Profile; a held photo lifts out of however far the press has got
+
     //Injected
-    @Binding var selectedImage: ImageSlot?
     let index: Int //The photo's tile: which photo it is, not where it sits in the grid
     let image: UIImage?
+    let source: PhotoSource? //The original behind an edited photo
     let isLoading: Bool //A pick has claimed this cell and is still loading
     let onAdd: () -> Void //Opens the grid's one picker from this cell, which can fill several at once
+    let onSave: (ImageSlot) -> Void
 
     var body: some View {
-        Group {
-            if let image {
-                ImageCell(image: image, size: 120)
-                    .onTapGesture {selectedImage = ImageSlot(index: index, image: image)}
-            } else if isLoading {
-                loadingTile
-            } else {
-                placeHolderView
-            }
+        if let image {
+            photoCell(image)
+        } else {
+            emptyTile
         }
-        .shadow(.button, strength: selectedImage?.index == index ? 1 : 0)
     }
 }
 
 extension OnboardingPhotoCell {
-    private var placeHolderView: some View {
-        Button(action: onAdd) {
-            imagePlaceholder
-        }
+    //Opens and closes exactly as a photo in Edit Profile does: the same zoom, with the same options
+    private func photoCell(_ image: UIImage) -> some View {
+        ImageCell(image: image, showsBadge: false)
+            .zoomTransition(
+                images: [image],
+                showsCardShadow: false,
+                cornerRadii: CornerRadius.uniform(CornerRadius.smallImage),
+                pressScale: Self.pressScale,
+                windDismiss: true,
+                squeezeLanding: true
+            ) {
+                ImageEditButton()
+                    .padding(Spacing.xxs)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            } content: {
+                ProfileImageEditor(importedImage: ImageSlot(index: index, image: image, source: source), onSave: onSave)
+            }
     }
 
-    private var imagePlaceholder: some View {
-        Image("ImagePlaceholder")
-            .resizable()
-            .scaledToFill()
-            .frame(width: 120, height: 120)
-            .clipShape(.rect(cornerRadius: CornerRadius.smallImage))
-    }
-
-    private var loadingTile: some View {
+    //One cream square for the empty and the loading cell, so only its middle changes before the photo lands
+    private var emptyTile: some View {
         RoundedRectangle(cornerRadius: CornerRadius.smallImage)
-            .fill(Color.fillGray)
-            .frame(width: 120, height: 120)
-            .overlay { ProgressView() }
+            .fill(Color.fillCream)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if isLoading {
+                    ProgressView()
+                } else {
+                    Image("ImageIcon", label: Text("Add photo"))
+                        .renderingMode(.template) //The asset is drawn in the accent
+                        .foregroundStyle(Color.textTertiary)
+                }
+            }
+            .shrinkPress(action: onAdd)
+            .allowsHitTesting(!isLoading) //Not .disabled, which would dim the tile
     }
 }
 

@@ -22,6 +22,7 @@ struct PromptsSection: View {
             ForEach(prompts.indices, id: \.self) { i in
                 promptResponse(prompt: prompts[i].prompt, response: prompts[i].response)
                     .editProfileShrinkPress(.prompt(i))
+                    .keyboardPushRow(text: prompts[i].response, kind: .paragraph) //Its editor slides in with the keyboard on it
                     .listRowInsets(EdgeInsets(top: 20, leading: Spacing.md, bottom: i == 2 ? 20 : Spacing.xxs, trailing: Spacing.md))
                     .listRowSeparator(.hidden)
             }

@@ -19,15 +19,26 @@ struct OnboardingPrompt: View {
 
     //Local view state
     @State private var prompt = PromptResponse(prompt: "", response: "")
+    @State private var asksForAnswer = false //Next was tapped with the answer too short
+    @State private var keyRefusals = 0 //…or the keyboard's › was: the arrow answers each as its own tap
+
+    private var isValid: Bool { prompt.response.count > 3 }
+    private var warning: String? { asksForAnswer ? "Please write your response" : nil }
+    private var typed: String { prompt.response.filter { !$0.isNewline } } //The › is a line break, in the text for a moment: not typing
 
     var body: some View {
-        PromptGeneric(prompt: $prompt, promptIndex: 0)
-            .nextButton(isValid: prompt.response.count > 3, padding: 24) {
-                vm.saveAndNextStep(kp: \.prompt1, to: prompt)
-            }
+        PromptGeneric(prompt: $prompt, promptIndex: 0, title: "Your Take", warning: warning, onNext: next) //The only one asked here, so no number
+            .nextButton(isValid: isValid, padding: 24, isRefusing: $asksForAnswer, keyRefusals: keyRefusals, onTap: next)
+            .onChange(of: typed) { asksForAnswer = false } //Typing answers it, without waiting out its time
             .onAppear {
                 if let draft = vm.draftProfile, !draft.prompt1.response.isEmpty { prompt = draft.prompt1 }
             }
+    }
+
+    //The arrow's action and the keyboard's ›. Only the key gets here with the answer too short: the arrow refuses that itself
+    private func next() {
+        guard isValid else { return keyRefusals += 1 }
+        vm.saveAndNextStep(kp: \.prompt1, to: prompt)
     }
 }
 
@@ -64,7 +75,7 @@ struct EditPrompt: View {
     }
 
     var body: some View {
-        PromptGeneric(prompt: prompt, promptIndex: promptIndex, onDone: done)
+        PromptGeneric(prompt: prompt, promptIndex: promptIndex, arrivesWithKeyboard: true, onDone: done)
             .checkBeforePop(invalid: isInvalid, triggerAlert: $showEmptyAlert)
             .customAlertCard(
                 isPresented: $showEmptyAlert,
@@ -81,7 +92,11 @@ struct PromptGeneric: View {
     //Injected
     @Binding var prompt: PromptResponse
     let promptIndex: Int
+    var title: String? = nil //In place of "Prompt 1", "Prompt 2"…
+    var warning: String? = nil //Under the title, while there is one
+    var arrivesWithKeyboard = false //Pushed with its keyboard already on it, which the field then sees to itself: see KeyboardPush.swift
     var onDone: (() -> Void)? = nil //What the keyboard's Done does in place of closing the keyboard
+    var onNext: (() -> Void)? = nil //Set, as in onboarding, the key is a gray › that runs this, and no Done
 
     //Local view state
     @FocusState var isFocused: Bool
@@ -99,14 +114,14 @@ struct PromptGeneric: View {
 
     var body: some View {
         VStack(spacing: Spacing.titleGap) {
-            SignUpTitle(text: promptTitle[promptIndex])
+            SignUpTitle(text: title ?? promptTitle[promptIndex], warning: warning)
             VStack(spacing: Spacing.xl) {
                 selector
                 textEditor
             }
         }
         .onAppear {
-            isFocused = true
+            if !arrivesWithKeyboard { isFocused = true }
             if prompt.prompt.isEmpty {prompt.prompt = prompts.randomElement() ?? "My Ideal Date"}
         }
         .padding(.top, Spacing.lg)
@@ -116,7 +131,7 @@ struct PromptGeneric: View {
             SelectPrompt(isPresented: $showPrompts, prompts: prompts, userPrompt: $prompt)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.appCanvas)
+        .background(Color.appCanvas.ignoresSafeArea()) //A bare color stops at the keyboard, and white shows round its corners
     }
 }
 
@@ -130,6 +145,7 @@ extension PromptGeneric {
             Text("\(Text(prompt.prompt))\(chevronGap)\(chevron)")
                 .font(.body(16))
                 .lineSpacing(8)
+                .modifier(ChevronSwivel(isUp: $showPrompts))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(prompt.prompt)
                 .transition(.blurReplace)
@@ -149,6 +165,7 @@ extension PromptGeneric {
             //Geometry: a symbol on a line centres on SF's cap height, 1pt above the centre of ModernEra's line — which
             //is where the HStack centred it
             .baselineOffset(-1)
+            .customAttribute(ChevronMark())
     }
 
     private var chevronGap: Text {
@@ -156,7 +173,48 @@ extension PromptGeneric {
     }
     
     private var textEditor: some View {
-        PromptInput(text: $prompt.response, isFocused: $isFocused, isPrompt: true, onDone: onDone)
+        PromptInput(text: $prompt.response, isFocused: $isFocused, isPrompt: true, arrivesWithKeyboard: arrivesWithKeyboard, onDone: onDone, onNext: onNext)
+    }
+}
+
+//Marks the chevron in the prompt's line, for `ChevronTurn` to find
+private struct ChevronMark: TextAttribute {}
+
+//Swivels the chevron up as the picker opens, quickly: the picker is over the row in about the same 0.2s. Down is a cut, made
+//while the picker still covers it. It reads the binding itself, so the old prompt, blurring out after a pick, turns down too
+private struct ChevronSwivel: ViewModifier {
+    @Binding var isUp: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .textRenderer(ChevronTurn(degrees: isUp ? 180 : 0))
+            .animation(isUp ? .toggle : nil, value: isUp)
+    }
+}
+
+//Draws the line as it stands, with the chevron turned about its own centre. The chevron is part of the text, so it wraps
+//with the last word, and a rotationEffect could only turn the whole line
+private struct ChevronTurn: TextRenderer {
+    var degrees: Double
+
+    var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for run in layout.flatMap({ $0 }) {
+            guard run[ChevronMark.self] != nil else {
+                context.draw(run)
+                continue
+            }
+            let bounds = run.typographicBounds.rect
+            var turned = context
+            turned.translateBy(x: bounds.midX, y: bounds.midY)
+            turned.rotate(by: .degrees(degrees))
+            turned.translateBy(x: -bounds.midX, y: -bounds.midY)
+            turned.draw(run)
+        }
     }
 }
 
@@ -167,7 +225,9 @@ struct PromptInput: View {
     
     let isPrompt: Bool
     var isLookingFor: Bool = false
+    var arrivesWithKeyboard = false //With `isPrompt`
     var onDone: (() -> Void)? = nil //What Return does in place of closing the keyboard
+    var onNext: (() -> Void)? = nil //Set, Return is a gray › that runs this, and no Done
 
     //Local view state
     @State private var floorHeight: CGFloat = 0 //`floorLines` of this field's own type, measured — see `floorTwin`
@@ -196,14 +256,15 @@ struct PromptInput: View {
                 .lineSpacing(8)
                 .font(.body(17, .medium))
                 .focused(isFocused)
-                .submitLabel(.done)
+                .submitLabel(onNext == nil ? .done : .next)
                 .onChange(of: text) { oldValue, newValue in
                     if newValue.contains(where: \.isNewline) {
                         if newValue.filter({ !$0.isNewline }) == oldValue { //Return, reading Done: closes the keyboard, or does what the screen asked
                             text = oldValue
-                            if let onDone { onDone() } else { isFocused.wrappedValue = false } //Leaving, the keyboard stays up: the pop slides it out with the screen
+                            if let action = onNext ?? onDone { action() } else { isFocused.wrappedValue = false } //Leaving, the keyboard stays up: the pop slides it out with the screen
                         } else {
                             text = String(newValue.withoutLineBreaks.prefix(maxChars)) //Pasted or dictated
+                            if isReturnAfterCorrection(oldValue, newValue) { onNext?() } //…or the key itself, which fixed the last word on its way
                         }
                     } else if newValue.count > maxChars {
                         text = String(newValue.prefix(maxChars))
@@ -234,14 +295,19 @@ struct PromptInput: View {
         .stroke(cornerRadius, lineWidth: 0.5)
     }
 
+    //The key that accepts a correction ("teh" → "the") writes the word and the break as one edit. It takes a word to correct:
+    //a paste that ends in a break, into an empty field or after a space, is not the key
+    private func isReturnAfterCorrection(_ old: String, _ new: String) -> Bool {
+        guard let last = old.last, !last.isWhitespace else { return false }
+        return new.last?.isNewline == true && new.filter(\.isNewline).count == 1
+    }
+
     //The prompts keep the box they have: a fixed four-ish lines that scrolls. Ideal Meetup's and Looking
     //For's grow — they stand at `floorLines` (five, two) and take a line at a time as the text wraps past them
     @ViewBuilder
     private var editor: some View {
         if isPrompt {
-            TextEditor(text: $text)
-                .contentMargins(16)
-                .scrollContentBackground(.hidden)
+            promptField
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.promptHeight)
                 .customScrollFade(height: Spacing.lg, color: .appCanvas, edge: .top, curve: .even)
@@ -258,6 +324,17 @@ struct PromptInput: View {
                 .contentShape(Rectangle())
                 .onTapGesture { isFocused.wrappedValue = true }
 
+        }
+    }
+
+    @ViewBuilder
+    private var promptField: some View {
+        if arrivesWithKeyboard {
+            KeyboardPushField(placeholderText, text: $text, font: .body(17, .medium), paragraph: .init(lineSpacing: 8, inset: 16))
+        } else {
+            TextEditor(text: $text)
+                .contentMargins(16)
+                .scrollContentBackground(.hidden)
         }
     }
 
